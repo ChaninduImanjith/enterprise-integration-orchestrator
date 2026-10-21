@@ -90,3 +90,24 @@ class WebhookResponse(BaseModel):
     message: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+
+class DLQMessageInfo(BaseModel):
+    message_id: Optional[str] = None
+    correlation_id: Optional[str] = None
+    redelivered: bool = False
+    headers: Dict[str, Any] = Field(default_factory=dict)
+    body: Any
+
+
+class DLQInspectResponse(BaseModel):
+    queue_name: str
+    inspected_count: int
+    messages: List[DLQMessageInfo] = Field(default_factory=list)
+
+
+class DLQReplayResponse(BaseModel):
+    queue_name: str
+    replayed_count: int
+    failed_count: int
+    replayed_correlation_ids: List[str] = Field(default_factory=list)
+
