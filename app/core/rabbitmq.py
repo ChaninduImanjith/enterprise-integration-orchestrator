@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import aio_pika
 from aio_pika import DeliveryMode, ExchangeType, Message
@@ -109,6 +109,90 @@ class RabbitMQManager:
 
         await exchange.publish(pika_message, routing_key=routing_key)
         logger.info(f"Published message to exchange '{exchange.name}' with routing key '{routing_key}'")
+
+    async def peek_dlq(self, limit: int = 10) -> List[Dict[str, Any]]:
+        """
+        Inspects up to `limit` messages in the Dead Letter Queue without removing them.
+        Messages are nacked with requeue=True after the batch is read.
+        """
+        if not self.channel or self.channel.is_closed:
+            raise RuntimeError("RabbitMQ channel is not open. Ensure connect() was called.")
+
+        dlq = await self.channel.get_queue(settings.DLQ_QUEUE)
+        peeked_messages: List[aio_pika.IncomingMessage] = []
+        results: List[Dict[str, Any]] = []
+
+        for _ in range(limit):
+            msg = await dlq.get(fail=False)
+            if msg is None:
+                break
+            peeked_messages.append(msg)
+
+            raw_body = msg.body.decode("utf-8", errors="replace")
+            try:
+                parsed_body: Any = json.loads(raw_body)
+            except json.JSONDecodeError:
+                parsed_body = raw_body
+
+            results.append({
+                "message_id": msg.message_id,
+                "correlation_id": msg.correlation_id,
+                "redelivered": msg.redelivered,
+                "headers": dict(msg.headers or {}),
+                "body": parsed_body,
+            })
+
+        for msg in reversed(peeked_messages):
+            await msg.nack(requeue=True)
+
+        return results
+
+    async def replay_dlq(self, limit: int = 10) -> Dict[str, Any]:
+        """
+        Re-drives up to `limit` messages from the Dead Letter Queue back to the workflow exchange.
+        """
+        if not self.channel or self.channel.is_closed or not self.workflow_exchange:
+            raise RuntimeError("RabbitMQ channel or workflow exchange is not open.")
+
+        dlq = await self.channel.get_queue(settings.DLQ_QUEUE)
+        replayed_count = 0
+        failed_count = 0
+        replayed_ids: List[str] = []
+
+        for _ in range(limit):
+            msg = await dlq.get(fail=False)
+            if msg is None:
+                break
+
+            try:
+                headers = dict(msg.headers or {})
+                headers["x-replayed-from"] = settings.DLQ_QUEUE
+                replay_message = Message(
+                    body=msg.body,
+                    content_type=msg.content_type or "application/json",
+                    delivery_mode=DeliveryMode.PERSISTENT,
+                    correlation_id=msg.correlation_id,
+                    headers=headers,
+                )
+                await self.workflow_exchange.publish(
+                    replay_message,
+                    routing_key=settings.ORDER_SAGA_ROUTING_KEY,
+                )
+                await msg.ack()
+                replayed_count += 1
+                if msg.correlation_id:
+                    replayed_ids.append(msg.correlation_id)
+            except Exception as exc:
+                logger.exception(f"Failed to replay DLQ message {msg.message_id}: {exc}")
+                await msg.nack(requeue=True)
+                failed_count += 1
+
+        return {
+            "queue_name": settings.DLQ_QUEUE,
+            "replayed_count": replayed_count,
+            "failed_count": failed_count,
+            "replayed_correlation_ids": replayed_ids,
+        }
 
     async def close(self):
         """Gracefully close channel and connection."""
