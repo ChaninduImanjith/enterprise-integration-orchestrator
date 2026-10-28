@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 
+from app.api.admin import router as admin_router
 from app.api.sagas import router as sagas_router
 from app.api.webhooks import router as webhooks_router
 from app.core.config import settings
@@ -70,6 +71,7 @@ instrumentator.instrument(app).expose(app, endpoint="/metrics", tags=["Observabi
 # Include Routers
 app.include_router(webhooks_router)
 app.include_router(sagas_router)
+app.include_router(admin_router)
 
 @app.get("/health", tags=["System"])
 async def health_check():

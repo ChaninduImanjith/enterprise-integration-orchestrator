@@ -26,3 +26,9 @@ AI_SCHEMA_MAPPINGS_TOTAL = Counter(
     ["method", "status"]
 )
 
+DLQ_REPLAYED_MESSAGES_TOTAL = Counter(
+    "dlq_replayed_messages_total",
+    "Total number of Dead Letter Queue messages replayed",
+    ["status"]
+)
+
