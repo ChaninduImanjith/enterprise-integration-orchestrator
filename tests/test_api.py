@@ -95,3 +95,37 @@ class TestAPI(unittest.TestCase):
 
             not_found_res = self.client.get("/api/v1/sagas/SAGA-DOES-NOT-EXIST")
             self.assertEqual(not_found_res.status_code, 404)
+
+    def test_dlq_admin_inspect_and_replay_endpoints(self):
+        mock_channel = MagicMock()
+        mock_channel.is_closed = False
+
+        peeked = [
+            {
+                "message_id": "M-100",
+                "correlation_id": "SAGA-DEAD-1",
+                "redelivered": False,
+                "headers": {"producer": "test"},
+                "body": {"raw": "poison-pill"},
+            }
+        ]
+        replay_result = {
+            "queue_name": "saga.dlx.queue",
+            "replayed_count": 1,
+            "failed_count": 0,
+            "replayed_correlation_ids": ["SAGA-DEAD-1"],
+        }
+
+        with patch("app.api.admin.rabbitmq_client.channel", mock_channel), \
+             patch("app.api.admin.rabbitmq_client.peek_dlq", new_callable=AsyncMock, return_value=peeked), \
+             patch("app.api.admin.rabbitmq_client.replay_dlq", new_callable=AsyncMock, return_value=replay_result):
+            inspect_res = self.client.get("/api/v1/admin/dlq?limit=5")
+            self.assertEqual(inspect_res.status_code, 200)
+            self.assertEqual(inspect_res.json()["inspected_count"], 1)
+            self.assertEqual(inspect_res.json()["messages"][0]["correlation_id"], "SAGA-DEAD-1")
+
+            replay_res = self.client.post("/api/v1/admin/dlq/replay?limit=5")
+            self.assertEqual(replay_res.status_code, 200)
+            self.assertEqual(replay_res.json()["replayed_count"], 1)
+            self.assertEqual(replay_res.json()["replayed_correlation_ids"], ["SAGA-DEAD-1"])
+
