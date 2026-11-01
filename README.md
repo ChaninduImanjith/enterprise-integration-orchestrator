@@ -5,6 +5,7 @@
 [![RabbitMQ](https://img.shields.io/badge/RabbitMQ-aio--pika-FF6600.svg)](https://www.rabbitmq.com)
 [![Llama 3](https://img.shields.io/badge/AI%20Engine-Meta%20Llama%203-blueviolet.svg)](https://ai.meta.com/llama/)
 [![Prometheus](https://img.shields.io/badge/Metrics-Prometheus-E6522C.svg)](https://prometheus.io)
+[![CI Pipeline](https://github.com/ChaninduImanjith/enterprise-integration-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaninduImanjith/enterprise-integration-orchestrator/actions/workflows/ci.yml)
 
 An event-driven enterprise integration microservice orchestrator implementing the **Saga Pattern** for distributed transactions with automatic compensating rollbacks. Features dynamic AI schema mapping using **Meta Llama 3**, persistent state management, robust fault tolerance with **RabbitMQ Dead Letter Queues (DLQ)**, and full observability with **Prometheus**.
 
@@ -210,7 +211,11 @@ Returns the live status, step execution details, tracking numbers, payment trans
 
 Lists paginated transactions with optional status filtering (`STARTED`, `IN_PROGRESS`, `COMPLETED`, `COMPENSATED`, `FAILED`).
 
-### 5. Observability & Metrics
+### 5. Dead Letter Queue (DLQ) Inspection & Replay
+- **`GET /api/v1/admin/dlq?limit=10`**: Peeks at dead-lettered messages in `saga.dlx.queue` without removing them.
+- **`POST /api/v1/admin/dlq/replay?limit=10`**: Re-drives dead-lettered messages back into the primary Saga workflow exchange.
+
+### 6. Observability & Metrics
 **`GET /metrics`**
 
 Exposes Prometheus metrics including:
@@ -218,3 +223,21 @@ Exposes Prometheus metrics including:
 - `saga_compensations_total{step_name="inventory|payment"}`
 - `saga_step_duration_seconds_bucket`
 - `ai_schema_mappings_total{method="llama3_api|heuristic_fallback",status="success|fallback"}`
+- `dlq_replayed_messages_total{status="success|failed"}`
+
+---
+
+## Testing & Verification
+
+Run the automated unit and integration test suite:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Run the live end-to-end verification against the Docker Compose stack:
+
+```bash
+docker compose up -d --build
+docker compose exec -T app python scripts/verify_e2e.py
+```
