@@ -32,3 +32,9 @@ DLQ_REPLAYED_MESSAGES_TOTAL = Counter(
     ["status"]
 )
 
+HTTP_CORRELATED_REQUESTS_TOTAL = Counter(
+    "http_correlated_requests_total",
+    "Total HTTP requests processed with correlation tracking",
+    ["source"]
+)
+
