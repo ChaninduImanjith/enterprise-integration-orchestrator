@@ -9,6 +9,7 @@ from app.api.admin import router as admin_router
 from app.api.sagas import router as sagas_router
 from app.api.webhooks import router as webhooks_router
 from app.core.config import settings
+from app.core.middleware import CorrelationIDMiddleware
 from app.core.rabbitmq import rabbitmq_client
 from app.services.orchestrator import orchestrator_service
 from app.services.repository import saga_repository
@@ -57,6 +58,8 @@ app = FastAPI(
     description="Event-Driven Microservices Saga Orchestrator with RabbitMQ, AI Schema Mapping, and Fault Tolerance.",
     lifespan=lifespan
 )
+
+app.add_middleware(CorrelationIDMiddleware)
 
 # Instrument Prometheus Observability
 instrumentator = Instrumentator(
