@@ -38,3 +38,9 @@ HTTP_CORRELATED_REQUESTS_TOTAL = Counter(
     ["source"]
 )
 
+WEBHOOK_SIGNATURE_FAILURES_TOTAL = Counter(
+    "webhook_signature_failures_total",
+    "Total number of rejected webhooks due to invalid HMAC signature",
+    ["reason"]
+)
+
