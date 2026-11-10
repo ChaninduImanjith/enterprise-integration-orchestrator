@@ -12,6 +12,8 @@ class Settings(BaseModel):
     VERSION: str = Field(default=os.getenv("VERSION", "1.0.0"))
     DEBUG: bool = Field(default=os.getenv("DEBUG", "False").lower() in ("true", "1", "yes"))
     CORRELATION_HEADER: str = Field(default=os.getenv("CORRELATION_HEADER", "X-Correlation-ID"))
+    WEBHOOK_SECRET: str = Field(default=os.getenv("WEBHOOK_SECRET", ""))
+    WEBHOOK_SIGNATURE_HEADER: str = Field(default=os.getenv("WEBHOOK_SIGNATURE_HEADER", "X-Webhook-Signature"))
 
     # Database Settings
     DATABASE_PATH: str = Field(default=os.getenv("DATABASE_PATH", str(BASE_DIR / "saga_store.db")))
