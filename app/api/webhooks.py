@@ -1,10 +1,11 @@
 import logging
 from typing import Any, Dict
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.core.config import settings
 from app.core.rabbitmq import rabbitmq_client
+from app.core.security import verify_webhook_signature
 from app.models.schemas import OrderPayload, SagaContext, SagaStatus, WebhookResponse
 from app.services.ai_mapper import ai_mapper_service
 from app.services.repository import saga_repository
@@ -52,6 +53,7 @@ async def _publish_saga_event(order: OrderPayload) -> SagaContext:
     "/order",
     response_model=WebhookResponse,
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(verify_webhook_signature)],
     summary="Ingest strictly-typed order and initiate asynchronous Saga workflow"
 )
 async def receive_order_webhook(order: OrderPayload):
@@ -72,6 +74,7 @@ async def receive_order_webhook(order: OrderPayload):
     "/legacy-order",
     response_model=WebhookResponse,
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(verify_webhook_signature)],
     summary="Ingest unstructured/legacy JSON and map to target schema via AI Schema Mapper"
 )
 async def receive_legacy_order_webhook(payload: Dict[str, Any]):
