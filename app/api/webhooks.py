@@ -1,9 +1,10 @@
 import logging
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from app.core.config import settings
+from app.core.metrics import IDEMPOTENCY_HITS_TOTAL
 from app.core.rabbitmq import rabbitmq_client
 from app.core.security import verify_webhook_signature
 from app.models.schemas import OrderPayload, SagaContext, SagaStatus, WebhookResponse
@@ -14,9 +15,21 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/webhooks", tags=["Webhooks & Ingestion"])
 
-async def _publish_saga_event(order: OrderPayload) -> SagaContext:
-    """Helper to initialize Saga state context, persist it, and publish event to RabbitMQ."""
+
+async def _publish_saga_event(
+    order: OrderPayload,
+    idempotency_key: Optional[str] = None,
+) -> tuple[SagaContext, bool]:
+    """Helper to initialize Saga state context, deduplicate via idempotency key, and publish to RabbitMQ."""
+    if idempotency_key:
+        existing = await saga_repository.get_saga_by_idempotency_key(idempotency_key)
+        if existing:
+            IDEMPOTENCY_HITS_TOTAL.inc()
+            logger.info(f"Idempotency hit for key '{idempotency_key}'. Returning existing Saga {existing.saga_id}.")
+            return existing, True
+
     saga_context = SagaContext(
+        idempotency_key=idempotency_key,
         order=order,
         status=SagaStatus.STARTED,
         current_step="ORDER_RECEIVED"
@@ -24,8 +37,9 @@ async def _publish_saga_event(order: OrderPayload) -> SagaContext:
 
     logger.info(f"Initiating Saga {saga_context.saga_id} for order {order.order_id}")
 
-    # Persist initial saga state to database
     await saga_repository.save_saga(saga_context)
+    if idempotency_key:
+        await saga_repository.save_idempotency_key(idempotency_key, saga_context.saga_id)
 
     if not rabbitmq_client.channel or rabbitmq_client.channel.is_closed:
         logger.error("RabbitMQ broker connection is unavailable.")
@@ -47,7 +61,8 @@ async def _publish_saga_event(order: OrderPayload) -> SagaContext:
             detail=f"Failed to publish saga event to messaging queue: {str(exc)}"
         )
 
-    return saga_context
+    return saga_context, False
+
 
 @router.post(
     "/order",
@@ -56,19 +71,28 @@ async def _publish_saga_event(order: OrderPayload) -> SagaContext:
     dependencies=[Depends(verify_webhook_signature)],
     summary="Ingest strictly-typed order and initiate asynchronous Saga workflow"
 )
-async def receive_order_webhook(order: OrderPayload):
+async def receive_order_webhook(
+    order: OrderPayload,
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+):
     """
     Accepts an incoming standard enterprise order payload, initializes a new Saga state context,
     and publishes the initiation event to the RabbitMQ workflow exchange.
     """
-    saga_context = await _publish_saga_event(order)
+    saga_context, deduplicated = await _publish_saga_event(order, idempotency_key=idempotency_key)
 
     return WebhookResponse(
         success=True,
         saga_id=saga_context.saga_id,
-        order_id=order.order_id,
-        message="Order accepted successfully. Saga orchestration workflow initiated."
+        order_id=saga_context.order.order_id,
+        deduplicated=deduplicated,
+        message=(
+            "Duplicate request detected; returning existing Saga workflow."
+            if deduplicated
+            else "Order accepted successfully. Saga orchestration workflow initiated."
+        ),
     )
+
 
 @router.post(
     "/legacy-order",
@@ -77,7 +101,10 @@ async def receive_order_webhook(order: OrderPayload):
     dependencies=[Depends(verify_webhook_signature)],
     summary="Ingest unstructured/legacy JSON and map to target schema via AI Schema Mapper"
 )
-async def receive_legacy_order_webhook(payload: Dict[str, Any]):
+async def receive_legacy_order_webhook(
+    payload: Dict[str, Any],
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+):
     """
     Accepts arbitrary, heterogeneous, or legacy enterprise payloads (e.g., from old ERP/CRM systems),
     uses Meta Llama 3 to transform it into canonical OrderPayload schema, and launches the Saga workflow.
@@ -93,11 +120,16 @@ async def receive_legacy_order_webhook(payload: Dict[str, Any]):
             detail=f"AI Schema Mapper could not map payload to canonical order model: {str(err)}"
         )
 
-    saga_context = await _publish_saga_event(mapped_order)
+    saga_context, deduplicated = await _publish_saga_event(mapped_order, idempotency_key=idempotency_key)
 
     return WebhookResponse(
         success=True,
         saga_id=saga_context.saga_id,
-        order_id=mapped_order.order_id,
-        message="Legacy order mapped successfully via AI engine. Saga orchestration workflow initiated."
+        order_id=saga_context.order.order_id,
+        deduplicated=deduplicated,
+        message=(
+            "Duplicate request detected; returning existing Saga workflow."
+            if deduplicated
+            else "Legacy order mapped successfully via AI engine. Saga orchestration workflow initiated."
+        ),
     )
