@@ -47,6 +47,13 @@ class SagaRepository:
             conn.execute("CREATE INDEX IF NOT EXISTS idx_saga_order_id ON saga_instances(order_id);")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_saga_status ON saga_instances(status);")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_saga_created_at ON saga_instances(created_at);")
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS idempotency_records (
+                    idempotency_key TEXT PRIMARY KEY,
+                    saga_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+            """)
             conn.commit()
         logger.info(f"Saga repository initialized successfully at {self.db_path}")
 
@@ -134,6 +141,43 @@ class SagaRepository:
     ) -> List[SagaContext]:
         """Asynchronously retrieves paginated saga instances."""
         return await asyncio.to_thread(self._sync_list_sagas, status, limit, offset)
+
+    def _sync_save_idempotency_key(self, idempotency_key: str, saga_id: str) -> None:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self._get_connection() as conn:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO idempotency_records (idempotency_key, saga_id, created_at)
+                VALUES (?, ?, ?);
+                """,
+                (idempotency_key, saga_id, now_iso),
+            )
+            conn.commit()
+
+    async def save_idempotency_key(self, idempotency_key: str, saga_id: str) -> None:
+        """Persists an idempotency key mapping to a saga_id."""
+        await asyncio.to_thread(self._sync_save_idempotency_key, idempotency_key, saga_id)
+
+    def _sync_get_saga_by_idempotency_key(self, idempotency_key: str) -> Optional[SagaContext]:
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT s.payload
+                FROM idempotency_records i
+                JOIN saga_instances s ON i.saga_id = s.saga_id
+                WHERE i.idempotency_key = ?
+                """,
+                (idempotency_key,),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return SagaContext.model_validate_json(row["payload"])
+
+    async def get_saga_by_idempotency_key(self, idempotency_key: str) -> Optional[SagaContext]:
+        """Retrieves an existing SagaContext if the idempotency key was already processed."""
+        return await asyncio.to_thread(self._sync_get_saga_by_idempotency_key, idempotency_key)
 
 saga_repository = SagaRepository()
 
