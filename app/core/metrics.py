@@ -44,3 +44,8 @@ WEBHOOK_SIGNATURE_FAILURES_TOTAL = Counter(
     ["reason"]
 )
 
+IDEMPOTENCY_HITS_TOTAL = Counter(
+    "idempotency_hits_total",
+    "Total number of duplicate webhook requests deduplicated via idempotency key"
+)
+
