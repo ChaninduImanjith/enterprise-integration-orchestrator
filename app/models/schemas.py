@@ -66,6 +66,7 @@ class ShippingStatus(BaseModel):
 
 class SagaContext(BaseModel):
     saga_id: str = Field(default_factory=lambda: f"SAGA-{uuid4().hex[:12].upper()}")
+    idempotency_key: Optional[str] = None
     order: OrderPayload
     current_step: str = "INITIALIZED"
     status: SagaStatus = SagaStatus.STARTED
@@ -88,6 +89,7 @@ class WebhookResponse(BaseModel):
     saga_id: str
     order_id: str
     message: str
+    deduplicated: bool = False
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
