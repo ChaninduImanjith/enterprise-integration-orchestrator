@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional
 
 import httpx
 
+from app.core.circuit_breaker import AsyncCircuitBreaker
 from app.core.config import settings
 from app.core.metrics import AI_SCHEMA_MAPPINGS_TOTAL
 from app.models.schemas import OrderPayload
@@ -28,6 +29,11 @@ class AISchemaMapper:
         self.base_url = (base_url or settings.LLAMA_API_BASE_URL).rstrip("/")
         self.model = model or settings.LLAMA_MODEL
         self.target_schema = OrderPayload.model_json_schema()
+        self.circuit_breaker = AsyncCircuitBreaker(
+            service_name="llama3_api",
+            failure_threshold=settings.CIRCUIT_BREAKER_FAILURE_THRESHOLD,
+            recovery_timeout=settings.CIRCUIT_BREAKER_RECOVERY_SECONDS,
+        )
 
     def _clean_llm_json_response(self, content: str) -> Dict[str, Any]:
         """
@@ -160,8 +166,11 @@ class AISchemaMapper:
         Transforms arbitrary legacy JSON into strict OrderPayload using Meta Llama 3.
         Falls back gracefully to deterministic mapping if API key is omitted or API is unreachable.
         """
-        # If API key is not present, use the heuristic mapper
-        if not self.api_key:
+        # If API key is not present or circuit breaker is OPEN, use the heuristic mapper
+        if not self.api_key or not self.circuit_breaker.allow_request():
+            if self.api_key:
+                logger.warning("Llama 3 circuit breaker is OPEN. Using heuristic fallback immediately.")
+                AI_SCHEMA_MAPPINGS_TOTAL.labels(method="llama3_api", status="circuit_open").inc()
             mapped_dict = self._fallback_heuristic_mapper(legacy_data)
             return OrderPayload.model_validate(mapped_dict)
 
@@ -212,10 +221,12 @@ class AISchemaMapper:
                 logger.info("Successfully received and parsed mapped JSON from Meta Llama 3.")
 
                 mapped_order = OrderPayload.model_validate(parsed_json)
+                self.circuit_breaker.record_success()
                 AI_SCHEMA_MAPPINGS_TOTAL.labels(method="llama3_api", status="success").inc()
                 return mapped_order
 
         except Exception as exc:
+            self.circuit_breaker.record_failure()
             logger.exception(f"Llama 3 API mapping failed ({exc}). Engaging heuristic fallback...")
             AI_SCHEMA_MAPPINGS_TOTAL.labels(method="llama3_api", status="fallback").inc()
             fallback_dict = self._fallback_heuristic_mapper(legacy_data)
