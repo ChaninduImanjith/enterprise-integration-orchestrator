@@ -49,3 +49,9 @@ IDEMPOTENCY_HITS_TOTAL = Counter(
     "Total number of duplicate webhook requests deduplicated via idempotency key"
 )
 
+CIRCUIT_BREAKER_TRIPS_TOTAL = Counter(
+    "circuit_breaker_trips_total",
+    "Total number of times a service circuit breaker tripped open",
+    ["service_name"]
+)
+
