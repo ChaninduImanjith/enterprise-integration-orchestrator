@@ -35,5 +35,9 @@ class Settings(BaseModel):
     LLAMA_API_BASE_URL: str = Field(default=os.getenv("LLAMA_API_BASE_URL", "https://api.groq.com/openai/v1"))
     LLAMA_API_KEY: str = Field(default=os.getenv("LLAMA_API_KEY", ""))
     LLAMA_MODEL: str = Field(default=os.getenv("LLAMA_MODEL", "llama3-70b-8192"))
+    CIRCUIT_BREAKER_FAILURE_THRESHOLD: int = Field(default=int(os.getenv("CIRCUIT_BREAKER_FAILURE_THRESHOLD", "3")))
+    CIRCUIT_BREAKER_RECOVERY_SECONDS: float = Field(
+        default=float(os.getenv("CIRCUIT_BREAKER_RECOVERY_SECONDS", "30.0"))
+    )
 
 settings = Settings()
