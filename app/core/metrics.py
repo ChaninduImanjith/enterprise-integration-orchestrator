@@ -55,3 +55,9 @@ CIRCUIT_BREAKER_TRIPS_TOTAL = Counter(
     ["service_name"]
 )
 
+SAGA_STEP_RETRIES_TOTAL = Counter(
+    "saga_step_retries_total",
+    "Total number of retry attempts executed for saga steps",
+    ["step_name"]
+)
+
