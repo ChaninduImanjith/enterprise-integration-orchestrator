@@ -16,6 +16,7 @@ from app.core.metrics import (
     SAGA_STEP_DURATION_SECONDS,
 )
 from app.core.rabbitmq import rabbitmq_client
+from app.core.retry import retry_async
 from app.models.schemas import (
     InventoryStatus,
     PaymentStatus,
@@ -192,7 +193,12 @@ class SagaOrchestrator:
 
         # Step 1: Reserve Inventory
         try:
-            await self.step_reserve_inventory(context)
+            await retry_async(
+                lambda: self.step_reserve_inventory(context),
+                step_name="inventory",
+                max_retries=settings.SAGA_STEP_MAX_RETRIES,
+                base_delay=settings.SAGA_STEP_RETRY_BASE_DELAY,
+            )
             await saga_repository.save_saga(context)
         except Exception as exc:
             logger.exception(f"[{context.saga_id}] Step 1 (Inventory) failed: {exc}")
