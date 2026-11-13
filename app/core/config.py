@@ -30,6 +30,8 @@ class Settings(BaseModel):
 
     RETRY_COUNT: int = Field(default=int(os.getenv("RETRY_COUNT", "5")))
     RETRY_DELAY: int = Field(default=int(os.getenv("RETRY_DELAY", "3")))
+    SAGA_STEP_MAX_RETRIES: int = Field(default=int(os.getenv("SAGA_STEP_MAX_RETRIES", "2")))
+    SAGA_STEP_RETRY_BASE_DELAY: float = Field(default=float(os.getenv("SAGA_STEP_RETRY_BASE_DELAY", "0.2")))
 
     # Llama 3 API Settings
     LLAMA_API_BASE_URL: str = Field(default=os.getenv("LLAMA_API_BASE_URL", "https://api.groq.com/openai/v1"))
