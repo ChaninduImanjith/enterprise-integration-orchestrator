@@ -23,6 +23,7 @@ from app.models.schemas import (
     SagaContext,
     SagaStatus,
     ShippingStatus,
+    StepAuditEntry,
     StepStatus,
 )
 from app.services.repository import saga_repository
@@ -47,6 +48,12 @@ class SagaOrchestrator:
         self._consumer_task: Optional[asyncio.Task] = None
         self._is_running: bool = False
 
+    def _record_audit(self, context: SagaContext, step_name: str, event: str, detail: Optional[str] = None) -> None:
+        """Appends a chronological audit entry to the saga execution history."""
+        context.execution_history.append(
+            StepAuditEntry(step_name=step_name, event=event, detail=detail)
+        )
+
     # -------------------------------------------------------------------------
     # STEP 1: RESERVE INVENTORY & COMPENSATION
     # -------------------------------------------------------------------------
@@ -69,6 +76,7 @@ class SagaOrchestrator:
         context.inventory = status
         context.current_step = "INVENTORY_RESERVED"
         context.updated_at = datetime.now(timezone.utc)
+        self._record_audit(context, "INVENTORY", "RESERVED", f"Reservation {reservation_id}")
 
         duration = time.time() - start_time
         SAGA_STEP_DURATION_SECONDS.labels(step_name="inventory", status="success").observe(duration)
@@ -97,6 +105,7 @@ class SagaOrchestrator:
                 detail="Inventory reservation cancelled."
             )
         context.updated_at = datetime.now(timezone.utc)
+        self._record_audit(context, "INVENTORY", "COMPENSATED", context.inventory.detail)
         logger.info(f"[{context.saga_id}] [COMPENSATION] Inventory rollback complete.")
 
     # -------------------------------------------------------------------------
