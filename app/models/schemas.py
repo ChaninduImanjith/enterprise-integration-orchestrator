@@ -64,6 +64,14 @@ class ShippingStatus(BaseModel):
     detail: Optional[str] = None
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+
+class StepAuditEntry(BaseModel):
+    step_name: str
+    event: str
+    detail: Optional[str] = None
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
 class SagaContext(BaseModel):
     saga_id: str = Field(default_factory=lambda: f"SAGA-{uuid4().hex[:12].upper()}")
     idempotency_key: Optional[str] = None
@@ -73,6 +81,7 @@ class SagaContext(BaseModel):
     inventory: Optional[InventoryStatus] = None
     payment: Optional[PaymentStatus] = None
     shipping: Optional[ShippingStatus] = None
+    execution_history: List[StepAuditEntry] = Field(default_factory=list)
     error_message: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
