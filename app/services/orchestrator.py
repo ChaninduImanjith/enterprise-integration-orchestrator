@@ -186,6 +186,7 @@ class SagaOrchestrator:
         context.shipping = shipping_status
         context.current_step = "SHIPPING_DISPATCHED"
         context.updated_at = datetime.now(timezone.utc)
+        self._record_audit(context, "SHIPPING", "DISPATCHED", f"Tracking {tracking_no}")
 
         duration = time.time() - start_time
         SAGA_STEP_DURATION_SECONDS.labels(step_name="shipping", status="success").observe(duration)
@@ -273,6 +274,7 @@ class SagaOrchestrator:
         context.status = SagaStatus.COMPLETED
         context.current_step = "SAGA_COMPLETED"
         context.updated_at = datetime.now(timezone.utc)
+        self._record_audit(context, "SAGA", "COMPLETED", "All workflow steps finished")
         SAGA_EXECUTIONS_TOTAL.labels(status="completed").inc()
         await saga_repository.save_saga(context)
         logger.info(f"[{context.saga_id}] Saga completed successfully for Order {context.order.order_id}")
