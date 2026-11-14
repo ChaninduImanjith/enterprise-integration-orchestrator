@@ -51,6 +51,16 @@ class TestSagaOrchestrator(unittest.IsolatedAsyncioTestCase):
         persisted = await self.repo.get_saga(context.saga_id)
         self.assertIsNotNone(persisted)
         self.assertEqual(persisted.status, SagaStatus.COMPLETED)
+        events = [(e.step_name, e.event) for e in persisted.execution_history]
+        self.assertEqual(
+            events,
+            [
+                ("INVENTORY", "RESERVED"),
+                ("PAYMENT", "PROCESSED"),
+                ("SHIPPING", "DISPATCHED"),
+                ("SAGA", "COMPLETED"),
+            ],
+        )
 
     async def test_saga_compensates_inventory_on_payment_failure(self):
         orchestrator = SagaOrchestrator(failure_rate=1.0)
@@ -86,3 +96,4 @@ class TestSagaOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.payment.status, StepStatus.COMPENSATED)
         self.assertIsNone(result.shipping)
         self.assertIn("Shipping step failed", result.error_message)
+
