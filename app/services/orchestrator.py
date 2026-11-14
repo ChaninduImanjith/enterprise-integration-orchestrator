@@ -134,6 +134,7 @@ class SagaOrchestrator:
             )
             context.current_step = "PAYMENT_FAILED"
             context.updated_at = datetime.now(timezone.utc)
+            self._record_audit(context, "PAYMENT", "FAILED", error_msg)
             duration = time.time() - start_time
             SAGA_STEP_DURATION_SECONDS.labels(step_name="payment", status="failed").observe(duration)
             raise PaymentProcessingError(error_msg)
@@ -149,6 +150,7 @@ class SagaOrchestrator:
         context.payment = payment_status
         context.current_step = "PAYMENT_PROCESSED"
         context.updated_at = datetime.now(timezone.utc)
+        self._record_audit(context, "PAYMENT", "PROCESSED", f"Transaction {txn_id}")
 
         duration = time.time() - start_time
         SAGA_STEP_DURATION_SECONDS.labels(step_name="payment", status="success").observe(duration)
@@ -164,6 +166,7 @@ class SagaOrchestrator:
             context.payment.status = StepStatus.COMPENSATED
             context.payment.failure_reason = "Transaction refunded during Saga compensation."
             context.updated_at = datetime.now(timezone.utc)
+            self._record_audit(context, "PAYMENT", "COMPENSATED", f"Refunded {context.payment.transaction_id}")
 
     # -------------------------------------------------------------------------
     # STEP 3: DISPATCH SHIPPING
