@@ -3,7 +3,7 @@ import json
 import logging
 import sqlite3
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from app.core.config import settings
 from app.models.schemas import SagaContext
@@ -178,6 +178,25 @@ class SagaRepository:
     async def get_saga_by_idempotency_key(self, idempotency_key: str) -> Optional[SagaContext]:
         """Retrieves an existing SagaContext if the idempotency key was already processed."""
         return await asyncio.to_thread(self._sync_get_saga_by_idempotency_key, idempotency_key)
+
+    def _sync_get_saga_stats(self) -> Dict[str, object]:
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT status, COUNT(*) AS cnt FROM saga_instances GROUP BY status")
+            rows = cursor.fetchall()
+            by_status = {row["status"]: int(row["cnt"]) for row in rows}
+            total = sum(by_status.values())
+            completed = by_status.get("COMPLETED", 0)
+            completion_rate = round((completed / total) * 100.0, 2) if total > 0 else 0.0
+            return {
+                "total_sagas": total,
+                "by_status": by_status,
+                "completion_rate": completion_rate,
+            }
+
+    async def get_saga_stats(self) -> Dict[str, object]:
+        """Returns aggregate saga execution counts and completion rate."""
+        return await asyncio.to_thread(self._sync_get_saga_stats)
 
 saga_repository = SagaRepository()
 
