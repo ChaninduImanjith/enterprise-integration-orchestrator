@@ -122,3 +122,17 @@ class DLQReplayResponse(BaseModel):
     failed_count: int
     replayed_correlation_ids: List[str] = Field(default_factory=list)
 
+
+class SagaTimelineResponse(BaseModel):
+    saga_id: str
+    order_id: str
+    status: SagaStatus
+    current_step: str
+    events: List[StepAuditEntry] = Field(default_factory=list)
+
+
+class SagaStatsResponse(BaseModel):
+    total_sagas: int
+    by_status: Dict[str, int] = Field(default_factory=dict)
+    completion_rate: float = 0.0
+
