@@ -55,3 +55,13 @@ class TestSagaStatsAndTimeline(unittest.TestCase):
             self.assertEqual(tl_res.status_code, 200)
             self.assertEqual(len(tl_res.json()["events"]), 1)
             self.assertEqual(tl_res.json()["events"][0]["step_name"], "INVENTORY")
+
+    def test_empty_stats_and_missing_timeline_return_defaults(self):
+        with patch("app.api.sagas.saga_repository", self.repo):
+            stats_res = self.client.get("/api/v1/sagas/stats")
+            self.assertEqual(stats_res.status_code, 200)
+            self.assertEqual(stats_res.json()["total_sagas"], 0)
+            self.assertEqual(stats_res.json()["completion_rate"], 0.0)
+
+            tl_res = self.client.get("/api/v1/sagas/SAGA-MISSING/timeline")
+            self.assertEqual(tl_res.status_code, 404)
