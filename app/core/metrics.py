@@ -61,3 +61,9 @@ SAGA_STEP_RETRIES_TOTAL = Counter(
     ["step_name"]
 )
 
+OUTBOUND_NOTIFICATIONS_TOTAL = Counter(
+    "outbound_notifications_total",
+    "Total outbound webhook notifications dispatched on terminal saga states",
+    ["status"]
+)
+
