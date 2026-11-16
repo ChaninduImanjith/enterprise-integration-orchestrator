@@ -41,5 +41,7 @@ class Settings(BaseModel):
     CIRCUIT_BREAKER_RECOVERY_SECONDS: float = Field(
         default=float(os.getenv("CIRCUIT_BREAKER_RECOVERY_SECONDS", "30.0"))
     )
+    CALLBACK_WEBHOOK_URL: str = Field(default=os.getenv("CALLBACK_WEBHOOK_URL", ""))
+    CALLBACK_TIMEOUT_SECONDS: float = Field(default=float(os.getenv("CALLBACK_TIMEOUT_SECONDS", "10.0")))
 
 settings = Settings()
