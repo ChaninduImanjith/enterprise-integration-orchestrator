@@ -257,7 +257,12 @@ class SagaOrchestrator:
 
         # Step 3: Dispatch Shipping
         try:
-            await self.step_dispatch_shipping(context)
+            await retry_async(
+                lambda: self.step_dispatch_shipping(context),
+                step_name="shipping",
+                max_retries=settings.SAGA_STEP_MAX_RETRIES,
+                base_delay=settings.SAGA_STEP_RETRY_BASE_DELAY,
+            )
             await saga_repository.save_saga(context)
         except Exception as exc:
             logger.exception(f"[{context.saga_id}] Step 3 (Shipping) failed. Commencing multi-step rollback: {exc}")
