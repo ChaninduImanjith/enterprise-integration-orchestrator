@@ -97,3 +97,17 @@ class TestSagaOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(result.shipping)
         self.assertIn("Shipping step failed", result.error_message)
 
+    async def test_saga_invokes_outbound_notifier_on_completion(self):
+        orchestrator = SagaOrchestrator(failure_rate=0.0)
+        context = SagaContext(order=make_sample_order("ORD-NOTIF-CB"))
+
+        with patch("app.services.orchestrator.saga_repository", self.repo), \
+             patch("app.services.orchestrator.asyncio.sleep", new_callable=AsyncMock), \
+             patch(
+                 "app.services.orchestrator.notifier_service.notify_saga_terminal_state",
+                 new_callable=AsyncMock,
+             ) as mock_notify:
+            await orchestrator.execute_saga(context)
+
+        mock_notify.assert_awaited_once()
+
