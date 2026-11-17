@@ -26,6 +26,7 @@ from app.models.schemas import (
     StepAuditEntry,
     StepStatus,
 )
+from app.services.notifier import notifier_service
 from app.services.repository import saga_repository
 
 logger = logging.getLogger(__name__)
@@ -277,6 +278,7 @@ class SagaOrchestrator:
         self._record_audit(context, "SAGA", "COMPLETED", "All workflow steps finished")
         SAGA_EXECUTIONS_TOTAL.labels(status="completed").inc()
         await saga_repository.save_saga(context)
+        await notifier_service.notify_saga_terminal_state(context)
         logger.info(f"[{context.saga_id}] Saga completed successfully for Order {context.order.order_id}")
         return context
 
