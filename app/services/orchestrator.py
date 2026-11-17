@@ -239,6 +239,7 @@ class SagaOrchestrator:
             context.status = SagaStatus.COMPENSATED
             SAGA_EXECUTIONS_TOTAL.labels(status="compensated").inc()
             await saga_repository.save_saga(context)
+            await notifier_service.notify_saga_terminal_state(context)
             logger.info(f"[{context.saga_id}] Saga successfully compensated and rolled back.")
             return context
         except Exception as exc:
@@ -251,6 +252,7 @@ class SagaOrchestrator:
             context.status = SagaStatus.COMPENSATED
             SAGA_EXECUTIONS_TOTAL.labels(status="compensated").inc()
             await saga_repository.save_saga(context)
+            await notifier_service.notify_saga_terminal_state(context)
             return context
 
         # Step 3: Dispatch Shipping
@@ -270,6 +272,7 @@ class SagaOrchestrator:
             context.status = SagaStatus.COMPENSATED
             SAGA_EXECUTIONS_TOTAL.labels(status="compensated").inc()
             await saga_repository.save_saga(context)
+            await notifier_service.notify_saga_terminal_state(context)
             return context
 
         # All Steps Completed Successfully
