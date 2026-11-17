@@ -220,6 +220,7 @@ class SagaOrchestrator:
             context.error_message = f"Inventory step failed: {str(exc)}"
             SAGA_EXECUTIONS_TOTAL.labels(status="failed").inc()
             await saga_repository.save_saga(context)
+            await notifier_service.notify_saga_terminal_state(context)
             return context
 
         # Step 2: Process Payment
