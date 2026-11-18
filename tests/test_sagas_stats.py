@@ -65,3 +65,17 @@ class TestSagaStatsAndTimeline(unittest.TestCase):
 
             tl_res = self.client.get("/api/v1/sagas/SAGA-MISSING/timeline")
             self.assertEqual(tl_res.status_code, 404)
+
+    def test_list_sagas_filters_by_order_and_customer(self):
+        self._create_saga("ORD-FILTER-1", SagaStatus.COMPLETED)
+        self._create_saga("ORD-FILTER-2", SagaStatus.COMPENSATED)
+
+        with patch("app.api.sagas.saga_repository", self.repo):
+            by_order = self.client.get("/api/v1/sagas?order_id=ORD-FILTER-1")
+            self.assertEqual(by_order.status_code, 200)
+            self.assertEqual(len(by_order.json()), 1)
+            self.assertEqual(by_order.json()[0]["order"]["order_id"], "ORD-FILTER-1")
+
+            by_cust = self.client.get("/api/v1/sagas?customer_id=CUST-STAT")
+            self.assertEqual(by_cust.status_code, 200)
+            self.assertEqual(len(by_cust.json()), 2)
