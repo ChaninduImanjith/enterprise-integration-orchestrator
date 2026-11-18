@@ -74,12 +74,20 @@ async def get_saga_by_id(saga_id: str):
 )
 async def list_sagas(
     saga_status: Optional[SagaStatus] = Query(None, alias="status", description="Filter by Saga status"),
+    order_id: Optional[str] = Query(None, description="Filter by Order ID"),
+    customer_id: Optional[str] = Query(None, description="Filter by Customer ID"),
     limit: int = Query(50, ge=1, le=100, description="Max number of records to return"),
     offset: int = Query(0, ge=0, description="Pagination offset")
 ):
     """
     Returns an audited history of Saga transactions executed by the orchestrator.
-    Supports filtering by status (e.g., COMPLETED, COMPENSATED, FAILED, IN_PROGRESS).
+    Supports filtering by status, order_id, and customer_id.
     """
     status_filter = saga_status.value if saga_status else None
-    return await saga_repository.list_sagas(status=status_filter, limit=limit, offset=offset)
+    return await saga_repository.list_sagas(
+        status=status_filter,
+        order_id=order_id,
+        customer_id=customer_id,
+        limit=limit,
+        offset=offset,
+    )
