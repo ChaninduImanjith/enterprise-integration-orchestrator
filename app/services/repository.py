@@ -121,16 +121,28 @@ class SagaRepository:
     def _sync_list_sagas(
         self,
         status: Optional[str] = None,
+        order_id: Optional[str] = None,
+        customer_id: Optional[str] = None,
         limit: int = 50,
         offset: int = 0
     ) -> List[SagaContext]:
-        """Synchronously retrieves paginated sagas with optional status filter."""
+        """Synchronously retrieves paginated sagas with optional filters."""
         query = "SELECT payload FROM saga_instances"
+        clauses: List[str] = []
         params: List[object] = []
 
         if status:
-            query += " WHERE status = ?"
+            clauses.append("status = ?")
             params.append(status.upper())
+        if order_id:
+            clauses.append("order_id = ?")
+            params.append(order_id)
+        if customer_id:
+            clauses.append("customer_id = ?")
+            params.append(customer_id)
+
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
 
         query += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
         params.extend([limit, offset])
@@ -144,11 +156,20 @@ class SagaRepository:
     async def list_sagas(
         self,
         status: Optional[str] = None,
+        order_id: Optional[str] = None,
+        customer_id: Optional[str] = None,
         limit: int = 50,
         offset: int = 0
     ) -> List[SagaContext]:
         """Asynchronously retrieves paginated saga instances."""
-        return await asyncio.to_thread(self._sync_list_sagas, status, limit, offset)
+        return await asyncio.to_thread(
+            self._sync_list_sagas,
+            status,
+            order_id,
+            customer_id,
+            limit,
+            offset,
+        )
 
     def _sync_save_idempotency_key(self, idempotency_key: str, saga_id: str) -> None:
         now_iso = datetime.now(timezone.utc).isoformat()
