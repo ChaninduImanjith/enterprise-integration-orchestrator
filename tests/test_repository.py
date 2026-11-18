@@ -57,3 +57,11 @@ class TestSagaRepository(unittest.IsolatedAsyncioTestCase):
         completed = await self.repo.list_sagas(status="COMPLETED")
         self.assertEqual(len(completed), 1)
         self.assertEqual(completed[0].order.order_id, "ORD-A")
+
+        by_order = await self.repo.list_sagas(order_id="ORD-B")
+        self.assertEqual(len(by_order), 1)
+        self.assertEqual(by_order[0].status, SagaStatus.COMPENSATED)
+
+        by_customer = await self.repo.list_sagas(customer_id="CUST-REPO")
+        self.assertEqual(len(by_customer), 2)
+
