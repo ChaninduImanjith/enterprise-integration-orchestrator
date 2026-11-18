@@ -36,6 +36,7 @@ class SagaRepository:
                 CREATE TABLE IF NOT EXISTS saga_instances (
                     saga_id TEXT PRIMARY KEY,
                     order_id TEXT NOT NULL,
+                    customer_id TEXT NOT NULL DEFAULT '',
                     status TEXT NOT NULL,
                     current_step TEXT NOT NULL,
                     payload TEXT NOT NULL,
@@ -44,7 +45,12 @@ class SagaRepository:
                     updated_at TEXT NOT NULL
                 );
             """)
+            cursor = conn.execute("PRAGMA table_info(saga_instances);")
+            columns = {row["name"] for row in cursor.fetchall()}
+            if "customer_id" not in columns:
+                conn.execute("ALTER TABLE saga_instances ADD COLUMN customer_id TEXT NOT NULL DEFAULT '';")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_saga_order_id ON saga_instances(order_id);")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_saga_customer_id ON saga_instances(customer_id);")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_saga_status ON saga_instances(status);")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_saga_created_at ON saga_instances(created_at);")
             conn.execute("""
@@ -72,9 +78,10 @@ class SagaRepository:
         with self._get_connection() as conn:
             conn.execute("""
                 INSERT INTO saga_instances (
-                    saga_id, order_id, status, current_step, payload, error_message, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    saga_id, order_id, customer_id, status, current_step, payload, error_message, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(saga_id) DO UPDATE SET
+                    customer_id = excluded.customer_id,
                     status = excluded.status,
                     current_step = excluded.current_step,
                     payload = excluded.payload,
@@ -83,6 +90,7 @@ class SagaRepository:
             """, (
                 context.saga_id,
                 context.order.order_id,
+                context.order.customer_id,
                 context.status.value,
                 context.current_step,
                 payload_json,
