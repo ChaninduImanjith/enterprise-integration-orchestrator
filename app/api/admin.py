@@ -3,9 +3,9 @@ import logging
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.core.config import settings
-from app.core.metrics import DLQ_REPLAYED_MESSAGES_TOTAL
+from app.core.metrics import DLQ_PURGED_MESSAGES_TOTAL, DLQ_REPLAYED_MESSAGES_TOTAL
 from app.core.rabbitmq import rabbitmq_client
-from app.models.schemas import DLQInspectResponse, DLQMessageInfo, DLQReplayResponse
+from app.models.schemas import DLQInspectResponse, DLQMessageInfo, DLQPurgeResponse, DLQReplayResponse
 
 logger = logging.getLogger(__name__)
 
@@ -77,3 +77,31 @@ async def replay_dlq(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to replay Dead Letter Queue messages: {str(exc)}",
         )
+
+
+@router.delete(
+    "/dlq",
+    response_model=DLQPurgeResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Purge all messages from the Dead Letter Queue",
+)
+async def purge_dlq():
+    """Removes all dead-lettered messages from the Dead Letter Queue."""
+    if not rabbitmq_client.channel or rabbitmq_client.channel.is_closed:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Message broker is currently unavailable.",
+        )
+
+    try:
+        result = await rabbitmq_client.purge_dlq()
+        if result["purged_count"] > 0:
+            DLQ_PURGED_MESSAGES_TOTAL.inc(result["purged_count"])
+        return DLQPurgeResponse.model_validate(result)
+    except Exception as exc:
+        logger.exception(f"Failed to purge DLQ: {exc}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to purge Dead Letter Queue: {str(exc)}",
+        )
+
