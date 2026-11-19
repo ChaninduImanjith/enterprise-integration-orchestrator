@@ -67,3 +67,8 @@ OUTBOUND_NOTIFICATIONS_TOTAL = Counter(
     ["status"]
 )
 
+DLQ_PURGED_MESSAGES_TOTAL = Counter(
+    "dlq_purged_messages_total",
+    "Total number of Dead Letter Queue messages purged"
+)
+
