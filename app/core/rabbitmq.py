@@ -194,6 +194,20 @@ class RabbitMQManager:
             "replayed_correlation_ids": replayed_ids,
         }
 
+    async def purge_dlq(self) -> Dict[str, Any]:
+        """Purges all messages from the Dead Letter Queue and returns the purged count."""
+        if not self.channel or self.channel.is_closed:
+            raise RuntimeError("RabbitMQ channel is not open. Ensure connect() was called.")
+
+        dlq = await self.channel.get_queue(settings.DLQ_QUEUE)
+        result = await dlq.purge()
+        purged_count = int(getattr(result, "message_count", 0) or 0)
+        logger.warning(f"Purged {purged_count} message(s) from DLQ '{settings.DLQ_QUEUE}'.")
+        return {
+            "queue_name": settings.DLQ_QUEUE,
+            "purged_count": purged_count,
+        }
+
     async def close(self):
         """Gracefully close channel and connection."""
         if self.channel and not self.channel.is_closed:
