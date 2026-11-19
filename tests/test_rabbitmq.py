@@ -57,3 +57,18 @@ class TestRabbitMQDLQ(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["replayed_correlation_ids"], ["SAGA-9"])
         manager.workflow_exchange.publish.assert_awaited_once()
         msg1.ack.assert_awaited_once()
+
+    async def test_purge_dlq_returns_purged_count(self):
+        manager = RabbitMQManager()
+        manager.channel = MagicMock()
+        manager.channel.is_closed = False
+
+        purge_res = MagicMock()
+        purge_res.message_count = 4
+        dlq_mock = MagicMock()
+        dlq_mock.purge = AsyncMock(return_value=purge_res)
+        manager.channel.get_queue = AsyncMock(return_value=dlq_mock)
+
+        result = await manager.purge_dlq()
+        self.assertEqual(result["purged_count"], 4)
+
