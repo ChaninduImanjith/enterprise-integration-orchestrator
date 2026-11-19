@@ -123,6 +123,11 @@ class DLQReplayResponse(BaseModel):
     replayed_correlation_ids: List[str] = Field(default_factory=list)
 
 
+class DLQPurgeResponse(BaseModel):
+    queue_name: str
+    purged_count: int
+
+
 class SagaTimelineResponse(BaseModel):
     saga_id: str
     order_id: str
