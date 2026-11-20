@@ -129,3 +129,31 @@ class TestAPI(unittest.TestCase):
             self.assertEqual(replay_res.json()["replayed_count"], 1)
             self.assertEqual(replay_res.json()["replayed_correlation_ids"], ["SAGA-DEAD-1"])
 
+    def test_legacy_batch_webhook_and_dlq_purge(self):
+        mock_channel = MagicMock()
+        mock_channel.is_closed = False
+
+        with patch("app.api.webhooks.saga_repository", self.test_repo), \
+             patch("app.api.webhooks.rabbitmq_client.channel", mock_channel), \
+             patch("app.api.webhooks.rabbitmq_client.publish", new_callable=AsyncMock):
+            batch_res = self.client.post(
+                "/api/v1/webhooks/legacy-batch",
+                json=[
+                    {"client_id": "BATCH-1", "email": "b1@corp.com", "total": 25.0},
+                    {"client_id": "BATCH-2", "email": "b2@corp.com", "total": 35.0},
+                ],
+            )
+        self.assertEqual(batch_res.status_code, 202)
+        self.assertEqual(batch_res.json()["accepted_count"], 2)
+        self.assertEqual(batch_res.json()["failed_count"], 0)
+
+        with patch("app.api.admin.rabbitmq_client.channel", mock_channel), \
+             patch(
+                 "app.api.admin.rabbitmq_client.purge_dlq",
+                 new_callable=AsyncMock,
+                 return_value={"queue_name": "saga.dlx.queue", "purged_count": 3},
+             ):
+            purge_res = self.client.delete("/api/v1/admin/dlq")
+        self.assertEqual(purge_res.status_code, 200)
+        self.assertEqual(purge_res.json()["purged_count"], 3)
+
