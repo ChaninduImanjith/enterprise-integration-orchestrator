@@ -141,3 +141,10 @@ class SagaStatsResponse(BaseModel):
     by_status: Dict[str, int] = Field(default_factory=dict)
     completion_rate: float = 0.0
 
+
+class BatchWebhookResponse(BaseModel):
+    success: bool
+    accepted_count: int
+    failed_count: int
+    results: List[WebhookResponse] = Field(default_factory=list)
+
