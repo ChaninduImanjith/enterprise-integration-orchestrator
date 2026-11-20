@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 
@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.core.metrics import IDEMPOTENCY_HITS_TOTAL
 from app.core.rabbitmq import rabbitmq_client
 from app.core.security import verify_webhook_signature
-from app.models.schemas import OrderPayload, SagaContext, SagaStatus, WebhookResponse
+from app.models.schemas import BatchWebhookResponse, OrderPayload, SagaContext, SagaStatus, WebhookResponse
 from app.services.ai_mapper import ai_mapper_service
 from app.services.repository import saga_repository
 
@@ -132,4 +132,41 @@ async def receive_legacy_order_webhook(
             if deduplicated
             else "Legacy order mapped successfully via AI engine. Saga orchestration workflow initiated."
         ),
+    )
+
+
+@router.post(
+    "/legacy-batch",
+    response_model=BatchWebhookResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(verify_webhook_signature)],
+    summary="Ingest a batch of legacy payloads, map via AI Mapper, and initiate Saga workflows",
+)
+async def receive_legacy_batch_webhook(payloads: List[Dict[str, Any]]):
+    """Maps and queues multiple legacy payloads in a single batch request."""
+    results: List[WebhookResponse] = []
+    failed_count = 0
+
+    for raw_payload in payloads:
+        try:
+            mapped_order = await ai_mapper_service.map_legacy_payload_to_order(raw_payload)
+            saga_context, deduplicated = await _publish_saga_event(mapped_order)
+            results.append(
+                WebhookResponse(
+                    success=True,
+                    saga_id=saga_context.saga_id,
+                    order_id=saga_context.order.order_id,
+                    deduplicated=deduplicated,
+                    message="Batch item mapped and queued successfully.",
+                )
+            )
+        except Exception as exc:
+            failed_count += 1
+            logger.warning(f"Batch item failed during ingestion: {exc}")
+
+    return BatchWebhookResponse(
+        success=failed_count == 0,
+        accepted_count=len(results),
+        failed_count=failed_count,
+        results=results,
     )
