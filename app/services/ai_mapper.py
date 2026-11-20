@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -231,5 +231,12 @@ class AISchemaMapper:
             AI_SCHEMA_MAPPINGS_TOTAL.labels(method="llama3_api", status="fallback").inc()
             fallback_dict = self._fallback_heuristic_mapper(legacy_data)
             return OrderPayload.model_validate(fallback_dict)
+
+    async def map_batch_legacy_payloads(self, payloads: List[Dict[str, Any]]) -> List[OrderPayload]:
+        """Maps a list of heterogeneous legacy payloads into canonical OrderPayload instances."""
+        mapped_orders: List[OrderPayload] = []
+        for item in payloads:
+            mapped_orders.append(await self.map_legacy_payload_to_order(item))
+        return mapped_orders
 
 ai_mapper_service = AISchemaMapper()
