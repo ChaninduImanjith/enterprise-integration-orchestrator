@@ -81,3 +81,14 @@ class TestAISchemaMapper(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(order.customer_id, "FALLBACK-1")
         self.assertEqual(order.total_amount, 75.0)
+
+    async def test_batch_legacy_mapping(self):
+        mapper = AISchemaMapper(api_key="")
+        orders = await mapper.map_batch_legacy_payloads([
+            {"client_id": "B-1", "email": "b1@corp.com", "total": 10.0},
+            {"client_id": "B-2", "email": "b2@corp.com", "total": 20.0},
+        ])
+        self.assertEqual(len(orders), 2)
+        self.assertEqual(orders[0].customer_id, "B-1")
+        self.assertEqual(orders[1].customer_id, "B-2")
+
