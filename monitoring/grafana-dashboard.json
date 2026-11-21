@@ -1,0 +1,52 @@
+{
+  "title": "Enterprise Integration Orchestrator",
+  "uid": "eio-saga-observability",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Saga Executions by Status",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "rate(saga_executions_total[5m])",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Compensating Transactions",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "sum by (step_name) (saga_compensations_total)",
+          "legendFormat": "{{step_name}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Saga Step Duration (p95)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(saga_step_duration_seconds_bucket[5m])) by (le, step_name))",
+          "legendFormat": "{{step_name}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "AI Schema Mappings",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum by (method, status) (rate(ai_schema_mappings_total[5m]))",
+          "legendFormat": "{{method}} ({{status}})"
+        }
+      ]
+    }
+  ]
+}
