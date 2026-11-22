@@ -2,15 +2,19 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.admin import router as admin_router
 from app.api.sagas import router as sagas_router
 from app.api.webhooks import router as webhooks_router
 from app.core.config import settings
+from app.core.exceptions import unhandled_exception_handler, validation_exception_handler
 from app.core.middleware import CorrelationIDMiddleware
 from app.core.rabbitmq import rabbitmq_client
+from app.models.schemas import HealthCheckResponse
 from app.services.orchestrator import orchestrator_service
 from app.services.repository import saga_repository
 
@@ -60,6 +64,8 @@ app = FastAPI(
 )
 
 app.add_middleware(CorrelationIDMiddleware)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
+app.add_exception_handler(Exception, unhandled_exception_handler)
 
 # Instrument Prometheus Observability
 instrumentator = Instrumentator(
@@ -76,7 +82,7 @@ app.include_router(webhooks_router)
 app.include_router(sagas_router)
 app.include_router(admin_router)
 
-@app.get("/health", tags=["System"])
+@app.get("/health", response_model=HealthCheckResponse, tags=["System"])
 async def health_check():
     """System health check endpoint verifying broker connectivity."""
     is_connected = (
@@ -85,9 +91,41 @@ async def health_check():
         and rabbitmq_client.channel is not None
         and not rabbitmq_client.channel.is_closed
     )
-    return {
-        "status": "healthy" if is_connected else "degraded",
-        "service": settings.PROJECT_NAME,
-        "version": settings.VERSION,
-        "rabbitmq": "connected" if is_connected else "disconnected"
-    }
+    return HealthCheckResponse(
+        status="healthy" if is_connected else "degraded",
+        service=settings.PROJECT_NAME,
+        version=settings.VERSION,
+        rabbitmq="connected" if is_connected else "disconnected",
+    )
+
+
+@app.get("/health/live", tags=["System"])
+async def liveness_probe():
+    """Kubernetes liveness probe indicating the ASGI process is responsive."""
+    return {"status": "alive", "service": settings.PROJECT_NAME}
+
+
+@app.get("/health/ready", response_model=HealthCheckResponse, tags=["System"])
+async def readiness_probe():
+    """Kubernetes readiness probe verifying both RabbitMQ and SQLite state store."""
+    broker_ok = (
+        rabbitmq_client.connection is not None
+        and not rabbitmq_client.connection.is_closed
+        and rabbitmq_client.channel is not None
+        and not rabbitmq_client.channel.is_closed
+    )
+    db_ok = True
+    try:
+        await saga_repository.get_saga_stats()
+    except Exception:
+        db_ok = False
+
+    body = HealthCheckResponse(
+        status="ready" if (broker_ok and db_ok) else "not_ready",
+        service=settings.PROJECT_NAME,
+        version=settings.VERSION,
+        rabbitmq="connected" if broker_ok else "disconnected",
+        database="connected" if db_ok else "disconnected",
+    )
+    code = status.HTTP_200_OK if (broker_ok and db_ok) else status.HTTP_503_SERVICE_UNAVAILABLE
+    return JSONResponse(status_code=code, content=body.model_dump(mode="json"))
