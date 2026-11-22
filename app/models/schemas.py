@@ -148,3 +148,18 @@ class BatchWebhookResponse(BaseModel):
     failed_count: int
     results: List[WebhookResponse] = Field(default_factory=list)
 
+
+class HealthCheckResponse(BaseModel):
+    status: str
+    service: str
+    version: str
+    rabbitmq: str
+    database: Optional[str] = None
+
+
+class ErrorResponse(BaseModel):
+    error: str
+    detail: Any
+    correlation_id: Optional[str] = None
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
