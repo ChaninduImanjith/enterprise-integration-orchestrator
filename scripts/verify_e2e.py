@@ -76,9 +76,14 @@ def main() -> int:
             raise RuntimeError("Expected saga_executions_total in /metrics output")
         print("Prometheus /metrics verified successfully.")
 
+        ready_res = client.get(f"{BASE_URL}/health/ready")
+        ready_res.raise_for_status()
+        print("Readiness probe verified:", ready_res.json())
+
     print("Live End-to-End verification completed successfully.")
     return 0
 
 
 if __name__ == "__main__":
     sys.exit(main())
+
