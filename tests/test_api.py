@@ -157,3 +157,9 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(purge_res.status_code, 200)
         self.assertEqual(purge_res.json()["purged_count"], 3)
 
+    def test_maintenance_cleanup_endpoint(self):
+        with patch("app.api.admin.saga_repository", self.test_repo):
+            res = self.client.post("/api/v1/admin/maintenance/cleanup?retention_days=30")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["retention_days"], 30)
+
