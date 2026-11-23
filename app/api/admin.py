@@ -5,7 +5,14 @@ from fastapi import APIRouter, HTTPException, Query, status
 from app.core.config import settings
 from app.core.metrics import DLQ_PURGED_MESSAGES_TOTAL, DLQ_REPLAYED_MESSAGES_TOTAL
 from app.core.rabbitmq import rabbitmq_client
-from app.models.schemas import DLQInspectResponse, DLQMessageInfo, DLQPurgeResponse, DLQReplayResponse
+from app.models.schemas import (
+    CleanupResponse,
+    DLQInspectResponse,
+    DLQMessageInfo,
+    DLQPurgeResponse,
+    DLQReplayResponse,
+)
+from app.services.repository import saga_repository
 
 logger = logging.getLogger(__name__)
 
@@ -104,4 +111,18 @@ async def purge_dlq():
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to purge Dead Letter Queue: {str(exc)}",
         )
+
+
+@router.post(
+    "/maintenance/cleanup",
+    response_model=CleanupResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Purge expired saga and idempotency records from the state store",
+)
+async def cleanup_expired_records(
+    retention_days: int = Query(30, ge=1, le=365, description="Delete records older than this many days"),
+):
+    """Runs retention cleanup on persisted saga instances and idempotency records."""
+    result = await saga_repository.cleanup_old_records(retention_days=retention_days)
+    return CleanupResponse.model_validate(result)
 
