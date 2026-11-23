@@ -163,3 +163,9 @@ class ErrorResponse(BaseModel):
     correlation_id: Optional[str] = None
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+
+class CleanupResponse(BaseModel):
+    retention_days: int
+    deleted_sagas: int
+    deleted_idempotency_keys: int
+
