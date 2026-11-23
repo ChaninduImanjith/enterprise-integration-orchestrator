@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 from app.core.config import settings
@@ -226,6 +226,28 @@ class SagaRepository:
     async def get_saga_stats(self) -> Dict[str, object]:
         """Returns aggregate saga execution counts and completion rate."""
         return await asyncio.to_thread(self._sync_get_saga_stats)
+
+    def _sync_cleanup_old_records(self, retention_days: int) -> Dict[str, int]:
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=retention_days)).isoformat()
+        with self._get_connection() as conn:
+            cur_sagas = conn.execute(
+                "DELETE FROM saga_instances WHERE updated_at < ?",
+                (cutoff,),
+            )
+            cur_idem = conn.execute(
+                "DELETE FROM idempotency_records WHERE created_at < ?",
+                (cutoff,),
+            )
+            conn.commit()
+            return {
+                "retention_days": retention_days,
+                "deleted_sagas": cur_sagas.rowcount,
+                "deleted_idempotency_keys": cur_idem.rowcount,
+            }
+
+    async def cleanup_old_records(self, retention_days: int = 30) -> Dict[str, int]:
+        """Removes saga instances and idempotency keys older than retention_days."""
+        return await asyncio.to_thread(self._sync_cleanup_old_records, retention_days)
 
 saga_repository = SagaRepository()
 
