@@ -65,3 +65,13 @@ class TestSagaRepository(unittest.IsolatedAsyncioTestCase):
         by_customer = await self.repo.list_sagas(customer_id="CUST-REPO")
         self.assertEqual(len(by_customer), 2)
 
+    async def test_cleanup_old_records_removes_expired_entries(self):
+        ctx = self._build_context("ORD-OLD", SagaStatus.COMPLETED)
+        await self.repo.save_saga(ctx)
+        await self.repo.save_idempotency_key("old-key", ctx.saga_id)
+
+        # retention_days=0 deletes records older than 'now'
+        res = await self.repo.cleanup_old_records(retention_days=0)
+        self.assertEqual(res["deleted_sagas"], 1)
+        self.assertEqual(res["deleted_idempotency_keys"], 1)
+
