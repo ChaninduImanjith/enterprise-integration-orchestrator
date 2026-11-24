@@ -41,7 +41,7 @@ class SagaRepository:
 
     def _sync_init_db(self) -> None:
         """Synchronously initializes schema and performance indexes."""
-        with self._get_connection() as conn:
+        with self._connection() as conn:
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS saga_instances (
                     saga_id TEXT PRIMARY KEY,
@@ -85,7 +85,7 @@ class SagaRepository:
         payload_json = json.dumps(context.model_dump(mode="json"))
         now_iso = datetime.now(timezone.utc).isoformat()
 
-        with self._get_connection() as conn:
+        with self._connection() as conn:
             conn.execute("""
                 INSERT INTO saga_instances (
                     saga_id, order_id, customer_id, status, current_step, payload, error_message, created_at, updated_at
