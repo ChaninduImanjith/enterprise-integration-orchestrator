@@ -219,7 +219,7 @@ class SagaRepository:
         return await asyncio.to_thread(self._sync_get_saga_by_idempotency_key, idempotency_key)
 
     def _sync_get_saga_stats(self) -> Dict[str, object]:
-        with self._get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT status, COUNT(*) AS cnt FROM saga_instances GROUP BY status")
             rows = cursor.fetchall()
@@ -239,7 +239,7 @@ class SagaRepository:
 
     def _sync_cleanup_old_records(self, retention_days: int) -> Dict[str, int]:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=retention_days)).isoformat()
-        with self._get_connection() as conn:
+        with self._connection() as conn:
             cur_sagas = conn.execute(
                 "DELETE FROM saga_instances WHERE updated_at < ?",
                 (cutoff,),
