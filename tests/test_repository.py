@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 
 from app.models.schemas import OrderItem, OrderPayload, SagaContext, SagaStatus
@@ -74,4 +75,14 @@ class TestSagaRepository(unittest.IsolatedAsyncioTestCase):
         res = await self.repo.cleanup_old_records(retention_days=0)
         self.assertEqual(res["deleted_sagas"], 1)
         self.assertEqual(res["deleted_idempotency_keys"], 1)
+
+    async def test_no_unclosed_database_resource_warnings(self):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            ctx = self._build_context("ORD-WARN", SagaStatus.STARTED)
+            await self.repo.save_saga(ctx)
+            await self.repo.get_saga(ctx.saga_id)
+            await self.repo.get_saga_stats()
+        resource_warnings = [w for w in caught if issubclass(w.category, ResourceWarning)]
+        self.assertEqual(len(resource_warnings), 0)
 
