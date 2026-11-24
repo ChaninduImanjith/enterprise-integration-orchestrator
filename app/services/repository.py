@@ -2,8 +2,9 @@ import asyncio
 import json
 import logging
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from typing import Dict, Iterator, List, Optional
 
 from app.core.config import settings
 from app.models.schemas import SagaContext
@@ -28,6 +29,15 @@ class SagaRepository:
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA synchronous=NORMAL;")
         return conn
+
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        """Context manager that ensures SQLite connections are always closed."""
+        conn = self._get_connection()
+        try:
+            yield conn
+        finally:
+            conn.close()
 
     def _sync_init_db(self) -> None:
         """Synchronously initializes schema and performance indexes."""
