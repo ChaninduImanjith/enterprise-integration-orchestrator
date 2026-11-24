@@ -116,7 +116,7 @@ class SagaRepository:
 
     def _sync_get_saga(self, saga_id: str) -> Optional[SagaContext]:
         """Synchronously retrieves a saga context by saga_id."""
-        with self._get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT payload FROM saga_instances WHERE saga_id = ?", (saga_id,))
             row = cursor.fetchone()
@@ -157,7 +157,7 @@ class SagaRepository:
         query += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
         params.extend([limit, offset])
 
-        with self._get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(query, params)
             rows = cursor.fetchall()
@@ -183,7 +183,7 @@ class SagaRepository:
 
     def _sync_save_idempotency_key(self, idempotency_key: str, saga_id: str) -> None:
         now_iso = datetime.now(timezone.utc).isoformat()
-        with self._get_connection() as conn:
+        with self._connection() as conn:
             conn.execute(
                 """
                 INSERT OR IGNORE INTO idempotency_records (idempotency_key, saga_id, created_at)
@@ -198,7 +198,7 @@ class SagaRepository:
         await asyncio.to_thread(self._sync_save_idempotency_key, idempotency_key, saga_id)
 
     def _sync_get_saga_by_idempotency_key(self, idempotency_key: str) -> Optional[SagaContext]:
-        with self._get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 """
