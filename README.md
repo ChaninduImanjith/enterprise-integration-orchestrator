@@ -227,6 +227,16 @@ Exposes Prometheus metrics including:
 
 ---
 
+## Additional Documentation
+
+- [System Architecture](docs/ARCHITECTURE.md)
+- [API Reference](docs/API_REFERENCE.md)
+- [Deployment Guide](docs/DEPLOYMENT.md)
+- [Operations Runbook](docs/RUNBOOK.md)
+- [Monitoring Stack](monitoring/README.md)
+
+---
+
 ## Testing & Verification
 
 Run the automated unit and integration test suite:
