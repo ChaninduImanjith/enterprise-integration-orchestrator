@@ -26,7 +26,8 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Lint codebase with Ruff
-        run: ruff check app tests
+        run: ruff check app tests scripts
 
       - name: Run automated test suite
         run: pytest -v tests
+
