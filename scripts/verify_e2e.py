@@ -66,6 +66,14 @@ def main() -> int:
             if data["status"] not in ("COMPLETED", "COMPENSATED"):
                 raise RuntimeError(f"Unexpected terminal status for {sid}: {data['status']}")
 
+            timeline_res = client.get(f"{BASE_URL}/api/v1/sagas/{sid}/timeline")
+            timeline_res.raise_for_status()
+            print(f"Saga {sid} timeline events: {len(timeline_res.json()['events'])}")
+
+        stats_res = client.get(f"{BASE_URL}/api/v1/sagas/stats")
+        stats_res.raise_for_status()
+        print("Saga aggregate stats:", stats_res.json())
+
         dlq_res = client.get(f"{BASE_URL}/api/v1/admin/dlq?limit=10")
         dlq_res.raise_for_status()
         print("DLQ inspect response:", dlq_res.json())
