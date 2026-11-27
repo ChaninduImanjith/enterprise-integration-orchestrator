@@ -26,3 +26,11 @@ curl -X POST "http://localhost:8000/api/v1/admin/maintenance/cleanup?retention_d
 ## Circuit Breaker Behavior
 
 If `llama3_api` experiences `CIRCUIT_BREAKER_FAILURE_THRESHOLD` consecutive failures, the circuit trips `OPEN` and immediately routes legacy payloads through the deterministic heuristic mapper for `CIRCUIT_BREAKER_RECOVERY_SECONDS` before probing `HALF_OPEN`.
+
+## Readiness Probe Troubleshooting
+
+If `GET /health/ready` returns `503 Service Unavailable`:
+1. Verify `orchestrator-rabbitmq` is healthy via `docker compose ps`.
+2. Confirm `RABBITMQ_URL` matches the broker credentials and hostname.
+3. Run `docker compose exec -T app python scripts/verify_e2e.py` to validate end-to-end flow.
+
