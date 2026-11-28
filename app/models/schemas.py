@@ -3,7 +3,7 @@ from enum import Enum
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class StepStatus(str, Enum):
@@ -38,6 +38,14 @@ class OrderPayload(BaseModel):
     total_amount: float = Field(..., gt=0.0, description="Total order amount")
     items: List[OrderItem] = Field(..., min_length=1, description="List of items in the order")
     metadata: Dict[str, Any] = Field(default_factory=dict, description="Arbitrary enterprise metadata")
+
+    @field_validator("currency")
+    @classmethod
+    def normalize_currency(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if len(normalized) != 3 or not normalized.isalpha():
+            raise ValueError("Currency must be a valid 3-letter ISO code.")
+        return normalized
 
 class InventoryStatus(BaseModel):
     step_name: str = "INVENTORY"
