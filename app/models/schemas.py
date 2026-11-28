@@ -47,6 +47,14 @@ class OrderPayload(BaseModel):
             raise ValueError("Currency must be a valid 3-letter ISO code.")
         return normalized
 
+    @field_validator("customer_email")
+    @classmethod
+    def validate_email_format(cls, value: str) -> str:
+        trimmed = value.strip()
+        if "@" not in trimmed or "." not in trimmed.split("@")[-1]:
+            raise ValueError("customer_email must be a valid email address.")
+        return trimmed
+
 class InventoryStatus(BaseModel):
     step_name: str = "INVENTORY"
     status: StepStatus
