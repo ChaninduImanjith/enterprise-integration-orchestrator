@@ -3,7 +3,15 @@ import unittest
 from pydantic import ValidationError
 
 from app.models.message import IntegrationMessage
-from app.models.schemas import OrderItem, OrderPayload, WorkflowEvent
+from app.models.schemas import (
+    DLQMessageInfo,
+    OrderItem,
+    OrderPayload,
+    SagaStatus,
+    SagaTimelineResponse,
+    StepAuditEntry,
+    WorkflowEvent,
+)
 
 
 class TestSchemas(unittest.TestCase):
@@ -44,3 +52,17 @@ class TestSchemas(unittest.TestCase):
         evt = WorkflowEvent(event_type="saga.order.start", saga_id="SAGA-1")
         self.assertEqual(evt.saga_id, "SAGA-1")
         self.assertIsNotNone(evt.timestamp)
+
+    def test_dlq_message_info_and_timeline_response(self):
+        dlq_msg = DLQMessageInfo(correlation_id="SAGA-ERR", body={"error": "bad json"})
+        self.assertFalse(dlq_msg.redelivered)
+        self.assertEqual(dlq_msg.body["error"], "bad json")
+
+        timeline = SagaTimelineResponse(
+            saga_id="SAGA-1",
+            order_id="ORD-1",
+            status=SagaStatus.COMPLETED,
+            current_step="SAGA_COMPLETED",
+            events=[StepAuditEntry(step_name="SAGA", event="COMPLETED")],
+        )
+        self.assertEqual(len(timeline.events), 1)
