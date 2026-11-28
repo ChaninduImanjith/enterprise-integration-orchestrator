@@ -2,7 +2,8 @@ import unittest
 
 from pydantic import ValidationError
 
-from app.models.schemas import OrderItem, OrderPayload
+from app.models.message import IntegrationMessage
+from app.models.schemas import OrderItem, OrderPayload, WorkflowEvent
 
 
 class TestSchemas(unittest.TestCase):
@@ -34,3 +35,12 @@ class TestSchemas(unittest.TestCase):
                 total_amount=50.0,
                 items=[OrderItem(item_id="I-1", name="Part", quantity=1, unit_price=50.0)],
             )
+
+    def test_integration_message_and_workflow_event_defaults(self):
+        msg = IntegrationMessage(event_type="order.created", source="erp-service")
+        self.assertTrue(len(msg.id) > 0)
+        self.assertTrue(len(msg.correlation_id) > 0)
+
+        evt = WorkflowEvent(event_type="saga.order.start", saga_id="SAGA-1")
+        self.assertEqual(evt.saga_id, "SAGA-1")
+        self.assertIsNotNone(evt.timestamp)
