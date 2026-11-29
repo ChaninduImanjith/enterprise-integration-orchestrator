@@ -28,6 +28,21 @@ class TestWebhookErrorHandling(unittest.TestCase):
 
         self.assertEqual(res.status_code, 503)
 
+    def test_legacy_batch_records_failure_when_broker_unavailable(self):
+        closed_channel = MagicMock()
+        closed_channel.is_closed = True
+
+        with patch("app.api.webhooks.rabbitmq_client.channel", closed_channel), \
+             patch("app.api.webhooks.saga_repository.save_saga"):
+            res = self.client.post(
+                "/api/v1/webhooks/legacy-batch",
+                json=[{"client_id": "C-1", "email": "c1@corp.com", "total": 25.0}],
+            )
+
+        self.assertEqual(res.status_code, 202)
+        self.assertFalse(res.json()["success"])
+        self.assertEqual(res.json()["failed_count"], 1)
+
     def test_legacy_webhook_returns_503_when_broker_unavailable(self):
         closed_channel = MagicMock()
         closed_channel.is_closed = True
@@ -40,3 +55,18 @@ class TestWebhookErrorHandling(unittest.TestCase):
             )
 
         self.assertEqual(res.status_code, 503)
+
+    def test_legacy_batch_records_failure_when_broker_unavailable(self):
+        closed_channel = MagicMock()
+        closed_channel.is_closed = True
+
+        with patch("app.api.webhooks.rabbitmq_client.channel", closed_channel), \
+             patch("app.api.webhooks.saga_repository.save_saga"):
+            res = self.client.post(
+                "/api/v1/webhooks/legacy-batch",
+                json=[{"client_id": "C-1", "email": "c1@corp.com", "total": 25.0}],
+            )
+
+        self.assertEqual(res.status_code, 202)
+        self.assertFalse(res.json()["success"])
+        self.assertEqual(res.json()["failed_count"], 1)
