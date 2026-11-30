@@ -92,20 +92,27 @@ flowchart TD
 enterprise-integration-orchestrator/
 ├── app/
 │   ├── api/
-│   │   ├── sagas.py            # Saga state query and audit REST endpoints
-│   │   └── webhooks.py         # Webhook endpoints for standard and legacy orders
+│   │   ├── admin.py            # DLQ inspection, replay, purge, and cleanup endpoints
+│   │   ├── sagas.py            # Saga state query, timeline, stats, and audit endpoints
+│   │   └── webhooks.py         # Webhook endpoints for standard, legacy, and batch orders
 │   ├── core/
-│   │   ├── config.py           # Environment, database, and broker settings
+│   │   ├── circuit_breaker.py  # Async circuit breaker for external APIs
+│   │   ├── config.py           # Environment, database, security, and broker settings
+│   │   ├── exceptions.py       # Structured JSON exception handlers
 │   │   ├── metrics.py          # Prometheus counters and histograms
-│   │   └── rabbitmq.py         # Async RabbitMQ client, topologies, and DLQ setup
+│   │   ├── middleware.py       # HTTP correlation ID tracking middleware
+│   │   ├── rabbitmq.py         # Async RabbitMQ client, topologies, and DLQ operations
+│   │   ├── retry.py            # Async exponential backoff retry helper
+│   │   └── security.py         # HMAC-SHA256 webhook signature verification
 │   ├── models/
 │   │   ├── message.py          # Enterprise integration message envelopes
-│   │   └── schemas.py          # Pydantic schemas (Order, Saga, Inventory, Payment)
+│   │   └── schemas.py          # Pydantic schemas (Order, Saga, DLQ, Stats, Health)
 │   ├── services/
 │   │   ├── ai_mapper.py        # Meta Llama 3 dynamic schema transformation engine
+│   │   ├── notifier.py         # Outbound terminal state webhook callback dispatcher
 │   │   ├── orchestrator.py     # 3-step Saga State Machine & compensation worker
-│   │   └── repository.py       # Asynchronous Saga state store repository
-│   └── main.py                 # FastAPI lifecycle, Prometheus metrics, and routing
+│   │   └── repository.py       # Asynchronous Saga state store & idempotency repository
+│   └── main.py                 # FastAPI lifecycle, middleware, metrics, and routing
 ├── Dockerfile                  # Production container definition
 ├── docker-compose.yml          # Multi-container orchestration (App + RabbitMQ)
 ├── requirements.txt            # Python dependencies
