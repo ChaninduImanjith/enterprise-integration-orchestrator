@@ -9,7 +9,7 @@ load_dotenv(BASE_DIR / ".env")
 
 class Settings(BaseModel):
     PROJECT_NAME: str = Field(default=os.getenv("PROJECT_NAME", "Enterprise Integration Orchestrator"))
-    VERSION: str = Field(default=os.getenv("VERSION", "1.0.0"))
+    VERSION: str = Field(default=os.getenv("VERSION", "1.1.0"))
     DEBUG: bool = Field(default=os.getenv("DEBUG", "False").lower() in ("true", "1", "yes"))
     CORRELATION_HEADER: str = Field(default=os.getenv("CORRELATION_HEADER", "X-Correlation-ID"))
     WEBHOOK_SECRET: str = Field(default=os.getenv("WEBHOOK_SECRET", ""))
