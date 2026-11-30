@@ -1,4 +1,4 @@
-# API Reference
+# API Reference (v1.1.0)
 
 ## Webhooks & Ingestion
 
@@ -26,3 +26,4 @@
 - **`GET /health/live`**: Liveness probe (`200 OK`).
 - **`GET /health/ready`**: Readiness probe verifying both RabbitMQ and SQLite (`200 OK` or `503 Service Unavailable`).
 - **`GET /metrics`**: Prometheus metrics exposition endpoint.
+
