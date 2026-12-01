@@ -37,3 +37,4 @@ class CorrelationIDMiddleware(BaseHTTPMiddleware):
             f"{response.status_code} ({elapsed_ms:.2f} ms)"
         )
         return response
+

@@ -45,3 +45,4 @@ async def verify_webhook_signature(request: Request) -> None:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid webhook signature.",
         )
+

@@ -67,3 +67,4 @@ class AsyncCircuitBreaker:
             logger.warning(
                 f"Circuit breaker '{self.service_name}' tripped OPEN after {self.failure_count} consecutive failures."
             )
+

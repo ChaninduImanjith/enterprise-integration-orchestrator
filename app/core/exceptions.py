@@ -36,3 +36,4 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content=payload.model_dump(mode="json"),
     )
+
