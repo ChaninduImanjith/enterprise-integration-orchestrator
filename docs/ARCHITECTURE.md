@@ -22,3 +22,4 @@ The **Enterprise Integration Orchestrator** is an event-driven microservice buil
 4. **Dead Letter Queue (DLQ) & Fault Tolerance (`app/core/rabbitmq.py`, `app/api/admin.py`)**
    - Unprocessable or malformed messages are routed to `saga.dlx.queue` via RabbitMQ dead-letter exchange bindings.
    - Operators can inspect (`GET /api/v1/admin/dlq`), replay (`POST /api/v1/admin/dlq/replay`), or purge (`DELETE /api/v1/admin/dlq`) dead-lettered messages.
+
