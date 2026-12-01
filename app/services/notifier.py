@@ -47,3 +47,4 @@ class OutboundNotifier:
 
 
 notifier_service = OutboundNotifier()
+
