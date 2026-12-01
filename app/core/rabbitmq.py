@@ -2,8 +2,10 @@ import asyncio
 import json
 import logging
 from typing import Any, Dict, Optional
+
 import aio_pika
-from aio_pika import ExchangeType, Message, DeliveryMode
+from aio_pika import DeliveryMode, ExchangeType, Message
+
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -22,10 +24,10 @@ class RabbitMQManager:
                 self.connection = await aio_pika.connect_robust(settings.RABBITMQ_URL)
                 self.channel = await self.connection.channel()
                 await self.channel.set_qos(prefetch_count=10)
-                
+
                 # Setup Topologies (Exchange, Queues, DLQ)
                 await self._setup_topologies()
-                
+
                 logger.info("Successfully connected to RabbitMQ broker and initialized topologies.")
                 return
             except Exception as e:
@@ -34,7 +36,7 @@ class RabbitMQManager:
                     f"Waiting for RabbitMQ... ({settings.RETRY_COUNT - retries}/{settings.RETRY_COUNT}). Error: {e}"
                 )
                 await asyncio.sleep(settings.RETRY_DELAY)
-        
+
         logger.error("Could not connect to RabbitMQ broker after max retries.")
         raise ConnectionError("Failed to connect to RabbitMQ broker.")
 
@@ -96,7 +98,7 @@ class RabbitMQManager:
         )
 
         body = json.dumps(message, default=str).encode("utf-8")
-        
+
         pika_message = Message(
             body=body,
             content_type="application/json",

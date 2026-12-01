@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
+
 from pydantic import BaseModel, Field
 
 class StepStatus(str, Enum):
@@ -26,7 +27,10 @@ class OrderItem(BaseModel):
     unit_price: float = Field(..., ge=0.0, description="Price per unit")
 
 class OrderPayload(BaseModel):
-    order_id: str = Field(default_factory=lambda: f"ORD-{uuid4().hex[:8].upper()}", description="Unique order reference")
+    order_id: str = Field(
+        default_factory=lambda: f"ORD-{uuid4().hex[:8].upper()}",
+        description="Unique order reference",
+    )
     customer_id: str = Field(..., description="Customer identifier")
     customer_email: str = Field(..., description="Customer email address for notifications")
     currency: str = Field(default="USD", description="Currency code (e.g. USD, EUR)")

@@ -1,6 +1,8 @@
 import logging
 from typing import Any, Dict
+
 from fastapi import APIRouter, HTTPException, status
+
 from app.core.config import settings
 from app.core.rabbitmq import rabbitmq_client
 from app.models.schemas import OrderPayload, SagaContext, SagaStatus, WebhookResponse
@@ -43,7 +45,7 @@ async def _publish_saga_event(order: OrderPayload) -> SagaContext:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to publish saga event to messaging queue: {str(exc)}"
         )
-        
+
     return saga_context
 
 @router.post(

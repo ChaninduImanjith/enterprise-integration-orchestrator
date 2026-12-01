@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from app.core.config import settings
-from app.models.schemas import SagaContext, SagaStatus
+from app.models.schemas import SagaContext
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +61,7 @@ class SagaRepository:
         """Synchronously upserts a SagaContext record."""
         payload_json = json.dumps(context.model_dump(mode="json"))
         now_iso = datetime.now(timezone.utc).isoformat()
-        
+
         with self._get_connection() as conn:
             conn.execute("""
                 INSERT INTO saga_instances (

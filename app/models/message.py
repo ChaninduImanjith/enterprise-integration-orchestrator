@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 from uuid import uuid4
+
 from pydantic import BaseModel, Field
 
 class IntegrationMessage(BaseModel):
@@ -12,8 +13,14 @@ class IntegrationMessage(BaseModel):
     event_type: str = Field(..., description="Type of event, e.g. order.created, user.synced")
     source: str = Field(..., description="System origin/producer of the message")
     target: Optional[str] = Field(None, description="Intended consumer or target system")
-    correlation_id: str = Field(default_factory=lambda: str(uuid4()), description="Traceability / correlation ID across microservices")
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), description="UTC timestamp of event creation")
+    correlation_id: str = Field(
+        default_factory=lambda: str(uuid4()),
+        description="Traceability / correlation ID across microservices",
+    )
+    timestamp: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        description="UTC timestamp of event creation",
+    )
     payload: Dict[str, Any] = Field(default_factory=dict, description="Event body / data payload")
     headers: Dict[str, str] = Field(default_factory=dict, description="Custom message headers and metadata")
 

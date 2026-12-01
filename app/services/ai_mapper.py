@@ -2,10 +2,12 @@ import json
 import logging
 import re
 from typing import Any, Dict, Optional
+
 import httpx
+
 from app.core.config import settings
 from app.core.metrics import AI_SCHEMA_MAPPINGS_TOTAL
-from app.models.schemas import OrderItem, OrderPayload
+from app.models.schemas import OrderPayload
 
 logger = logging.getLogger(__name__)
 
@@ -32,12 +34,12 @@ class AISchemaMapper:
         Strips markdown code blocks, whitespace, or commentary to extract pure JSON.
         """
         cleaned = content.strip()
-        
+
         # Remove markdown code block if present: ```json ... ``` or ``` ... ```
         code_block_match = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", cleaned)
         if code_block_match:
             cleaned = code_block_match.group(1).strip()
-            
+
         return json.loads(cleaned)
 
     def _fallback_heuristic_mapper(self, legacy_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -46,7 +48,7 @@ class AISchemaMapper:
         Maps common legacy enterprise field variations into the target schema.
         """
         logger.warning("LLAMA_API_KEY not configured. Executing fallback heuristic schema mapper.")
-        
+
         # 1. Customer ID & Email
         customer_id = (
             legacy_data.get("customer_id")
@@ -56,7 +58,7 @@ class AISchemaMapper:
             or legacy_data.get("user", {}).get("id")
             or "CUST-ANONYMOUS"
         )
-        
+
         customer_email = (
             legacy_data.get("customer_email")
             or legacy_data.get("email")
@@ -64,7 +66,7 @@ class AISchemaMapper:
             or legacy_data.get("user", {}).get("email")
             or f"{str(customer_id).lower()}@enterprise-domain.internal"
         )
-        
+
         # 2. Currency
         currency = (
             legacy_data.get("currency")
@@ -72,7 +74,7 @@ class AISchemaMapper:
             or legacy_data.get("currency_code")
             or "USD"
         )
-        
+
         # 3. Items extraction
         raw_items = (
             legacy_data.get("items")
@@ -81,10 +83,10 @@ class AISchemaMapper:
             or legacy_data.get("order_lines")
             or []
         )
-        
+
         mapped_items = []
         calculated_total = 0.0
-        
+
         for idx, item in enumerate(raw_items, start=1):
             if not isinstance(item, dict):
                 continue
@@ -103,7 +105,7 @@ class AISchemaMapper:
             )
             qty = int(item.get("quantity") or item.get("qty") or item.get("count") or 1)
             price = float(item.get("unit_price") or item.get("price") or item.get("cost") or 0.0)
-            
+
             mapped_items.append({
                 "item_id": item_id,
                 "name": name,
@@ -149,7 +151,7 @@ class AISchemaMapper:
         }
         if order_id:
             result["order_id"] = str(order_id)
-            
+
         AI_SCHEMA_MAPPINGS_TOTAL.labels(method="heuristic_fallback", status="success").inc()
         return result
 
@@ -171,7 +173,8 @@ class AISchemaMapper:
             "CRITICAL INSTRUCTIONS:\n"
             "1. Output ONLY a valid raw JSON object. Do not wrap in markdown or backticks.\n"
             "2. Ensure all required fields exist: customer_id, customer_email, total_amount, items.\n"
-            "3. Each item in 'items' must have 'item_id', 'name', 'quantity' (integer > 0), and 'unit_price' (float >= 0).\n"
+            "3. Each item in 'items' must have 'item_id', 'name', 'quantity' (integer > 0), "
+            "and 'unit_price' (float >= 0).\n"
             "4. Do not include explanatory text before or after the JSON."
         )
 
@@ -201,13 +204,13 @@ class AISchemaMapper:
                 logger.info(f"Dispatching payload schema mapping to Meta Llama 3 model '{self.model}' at {url}...")
                 response = await client.post(url, json=request_payload, headers=headers)
                 response.raise_for_status()
-                
+
                 resp_data = response.json()
                 raw_content = resp_data["choices"][0]["message"]["content"]
-                
+
                 parsed_json = self._clean_llm_json_response(raw_content)
                 logger.info("Successfully received and parsed mapped JSON from Meta Llama 3.")
-                
+
                 mapped_order = OrderPayload.model_validate(parsed_json)
                 AI_SCHEMA_MAPPINGS_TOTAL.labels(method="llama3_api", status="success").inc()
                 return mapped_order

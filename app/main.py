@@ -1,13 +1,14 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 
+from app.api.sagas import router as sagas_router
+from app.api.webhooks import router as webhooks_router
 from app.core.config import settings
 from app.core.rabbitmq import rabbitmq_client
-from app.api.webhooks import router as webhooks_router
-from app.api.sagas import router as sagas_router
 from app.services.orchestrator import orchestrator_service
 from app.services.repository import saga_repository
 
@@ -23,7 +24,7 @@ async def lifespan(app: FastAPI):
     # Startup: Initialize DB and connect to RabbitMQ
     logger.info("Initializing Enterprise Integration Orchestrator...")
     await saga_repository.init_db()
-    
+
     consumer_task = None
     try:
         await rabbitmq_client.connect()
@@ -31,10 +32,13 @@ async def lifespan(app: FastAPI):
         consumer_task = asyncio.create_task(orchestrator_service.start_consumer())
         logger.info("Saga background consumer task initiated.")
     except Exception as e:
-        logger.error(f"Initial RabbitMQ connection failed: {e}. Orchestrator will run in degraded mode until broker is available.")
-    
+        logger.error(
+            f"Initial RabbitMQ connection failed: {e}. "
+            "Orchestrator will run in degraded mode until broker is available."
+        )
+
     yield
-    
+
     # Shutdown: Stop consumer and close RabbitMQ connection
     logger.info("Shutting down Enterprise Integration Orchestrator...")
     orchestrator_service.stop_consumer()

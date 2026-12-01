@@ -6,6 +6,7 @@ import time
 from datetime import datetime, timezone
 from typing import Optional
 from uuid import uuid4
+
 import aio_pika
 
 from app.core.config import settings
@@ -49,13 +50,15 @@ class SagaOrchestrator:
     # STEP 1: RESERVE INVENTORY & COMPENSATION
     # -------------------------------------------------------------------------
     async def step_reserve_inventory(self, context: SagaContext) -> InventoryStatus:
-        logger.info(f"[{context.saga_id}] [STEP 1/3] Initiating inventory reservation for Order: {context.order.order_id}")
+        logger.info(
+            f"[{context.saga_id}] [STEP 1/3] Initiating inventory reservation for Order: {context.order.order_id}"
+        )
         start_time = time.time()
         await asyncio.sleep(0.5)  # Simulate async service latency
-        
+
         reserved_ids = [item.item_id for item in context.order.items]
         reservation_id = f"RES-{uuid4().hex[:8].upper()}"
-        
+
         status = InventoryStatus(
             status=StepStatus.SUCCESS,
             reservation_id=reservation_id,
@@ -65,7 +68,7 @@ class SagaOrchestrator:
         context.inventory = status
         context.current_step = "INVENTORY_RESERVED"
         context.updated_at = datetime.now(timezone.utc)
-        
+
         duration = time.time() - start_time
         SAGA_STEP_DURATION_SECONDS.labels(step_name="inventory", status="success").observe(duration)
         logger.info(f"[{context.saga_id}] [STEP 1/3] Inventory reserved: {reservation_id}")
@@ -73,14 +76,20 @@ class SagaOrchestrator:
 
     async def compensate_inventory(self, context: SagaContext) -> None:
         """Compensating Transaction: Release reserved inventory units."""
-        logger.warning(f"[{context.saga_id}] [COMPENSATION] Executing inventory release for Order: {context.order.order_id}")
+        logger.warning(
+            f"[{context.saga_id}] [COMPENSATION] Executing inventory release for Order: {context.order.order_id}"
+        )
         SAGA_COMPENSATIONS_TOTAL.labels(step_name="inventory").inc()
         await asyncio.sleep(0.3)  # Simulate async rollback call to inventory service
-        
+
         if context.inventory and context.inventory.reservation_id:
-            logger.info(f"[{context.saga_id}] [COMPENSATION] Releasing reservation ID: {context.inventory.reservation_id}")
+            logger.info(
+                f"[{context.saga_id}] [COMPENSATION] Releasing reservation ID: {context.inventory.reservation_id}"
+            )
             context.inventory.status = StepStatus.COMPENSATED
-            context.inventory.detail = f"Released reservation {context.inventory.reservation_id} due to upstream failure."
+            context.inventory.detail = (
+                f"Released reservation {context.inventory.reservation_id} due to upstream failure."
+            )
         else:
             context.inventory = InventoryStatus(
                 status=StepStatus.COMPENSATED,
@@ -93,13 +102,19 @@ class SagaOrchestrator:
     # STEP 2: PROCESS PAYMENT & COMPENSATION
     # -------------------------------------------------------------------------
     async def step_process_payment(self, context: SagaContext) -> PaymentStatus:
-        logger.info(f"[{context.saga_id}] [STEP 2/3] Processing payment of ${context.order.total_amount:.2f} for Order: {context.order.order_id}")
+        logger.info(
+            f"[{context.saga_id}] [STEP 2/3] Processing payment of "
+            f"${context.order.total_amount:.2f} for Order: {context.order.order_id}"
+        )
         start_time = time.time()
         await asyncio.sleep(0.5)  # Simulate gateway interaction
-        
+
         # Simulate 30% failure rate
         if random.random() < self.failure_rate:
-            error_msg = f"Payment declined: Insufficient funds or card processor timeout for order {context.order.order_id}"
+            error_msg = (
+                f"Payment declined: Insufficient funds or card processor timeout "
+                f"for order {context.order.order_id}"
+            )
             logger.error(f"[{context.saga_id}] [STEP 2/3] {error_msg}")
             context.payment = PaymentStatus(
                 status=StepStatus.FAILED,
@@ -124,7 +139,7 @@ class SagaOrchestrator:
         context.payment = payment_status
         context.current_step = "PAYMENT_PROCESSED"
         context.updated_at = datetime.now(timezone.utc)
-        
+
         duration = time.time() - start_time
         SAGA_STEP_DURATION_SECONDS.labels(step_name="payment", status="success").observe(duration)
         logger.info(f"[{context.saga_id}] [STEP 2/3] Payment succeeded. Transaction: {txn_id}")
@@ -147,7 +162,7 @@ class SagaOrchestrator:
         logger.info(f"[{context.saga_id}] [STEP 3/3] Dispatching shipping for Order: {context.order.order_id}")
         start_time = time.time()
         await asyncio.sleep(0.5)  # Simulate logistics dispatch API
-        
+
         tracking_no = f"TRK-{uuid4().hex[:12].upper()}"
         shipping_status = ShippingStatus(
             status=StepStatus.SUCCESS,
@@ -158,7 +173,7 @@ class SagaOrchestrator:
         context.shipping = shipping_status
         context.current_step = "SHIPPING_DISPATCHED"
         context.updated_at = datetime.now(timezone.utc)
-        
+
         duration = time.time() - start_time
         SAGA_STEP_DURATION_SECONDS.labels(step_name="shipping", status="success").observe(duration)
         logger.info(f"[{context.saga_id}] [STEP 3/3] Shipping dispatched. Tracking: {tracking_no}")
@@ -196,10 +211,10 @@ class SagaOrchestrator:
             context.status = SagaStatus.COMPENSATING
             context.error_message = str(exc)
             await saga_repository.save_saga(context)
-            
+
             # Rollback Step 1
             await self.compensate_inventory(context)
-            
+
             context.status = SagaStatus.COMPENSATED
             SAGA_EXECUTIONS_TOTAL.labels(status="compensated").inc()
             await saga_repository.save_saga(context)
@@ -210,7 +225,7 @@ class SagaOrchestrator:
             context.status = SagaStatus.COMPENSATING
             context.error_message = f"Unexpected payment error: {str(exc)}"
             await saga_repository.save_saga(context)
-            
+
             await self.compensate_inventory(context)
             context.status = SagaStatus.COMPENSATED
             SAGA_EXECUTIONS_TOTAL.labels(status="compensated").inc()
@@ -226,11 +241,11 @@ class SagaOrchestrator:
             context.status = SagaStatus.COMPENSATING
             context.error_message = f"Shipping step failed: {str(exc)}"
             await saga_repository.save_saga(context)
-            
+
             # Rollback Step 2 & Step 1
             await self.compensate_payment(context)
             await self.compensate_inventory(context)
-            
+
             context.status = SagaStatus.COMPENSATED
             SAGA_EXECUTIONS_TOTAL.labels(status="compensated").inc()
             await saga_repository.save_saga(context)
@@ -275,10 +290,10 @@ class SagaOrchestrator:
             try:
                 payload = json.loads(message.body.decode("utf-8"))
                 logger.info(f"Received message from queue. Correlation ID: {message.correlation_id}")
-                
+
                 saga_context = SagaContext.model_validate(payload)
                 await self.execute_saga(saga_context)
-                
+
             except json.JSONDecodeError as err:
                 logger.error(f"Malformed JSON in message. Rejecting immediately to DLQ: {err}")
                 raise
