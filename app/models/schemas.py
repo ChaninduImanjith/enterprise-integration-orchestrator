@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
+
 class StepStatus(str, Enum):
     PENDING = "PENDING"
     SUCCESS = "SUCCESS"
