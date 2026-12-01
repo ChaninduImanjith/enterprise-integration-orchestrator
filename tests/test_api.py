@@ -1,0 +1,97 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.models.schemas import OrderItem, OrderPayload, SagaContext, SagaStatus
+from app.services.repository import SagaRepository
+
+
+class TestAPI(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = str(Path(self.temp_dir.name) / "test_api.db")
+        self.test_repo = SagaRepository(db_path=self.db_path)
+        self.test_repo._sync_init_db()
+        self.client = TestClient(app)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_health_endpoint(self):
+        res = self.client.get("/health")
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertIn("status", body)
+        self.assertIn("rabbitmq", body)
+
+    def test_metrics_endpoint(self):
+        res = self.client.get("/metrics")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("saga_executions_total", res.text)
+
+    def test_order_webhook_accepts_valid_payload(self):
+        payload = {
+            "order_id": "ORD-API-001",
+            "customer_id": "CUST-API",
+            "customer_email": "api@corp.com",
+            "currency": "USD",
+            "total_amount": 200.0,
+            "items": [
+                {"item_id": "SKU-1", "name": "Widget", "quantity": 2, "unit_price": 100.0}
+            ],
+        }
+        mock_channel = MagicMock()
+        mock_channel.is_closed = False
+
+        with patch("app.api.webhooks.saga_repository", self.test_repo), \
+             patch("app.api.webhooks.rabbitmq_client.channel", mock_channel), \
+             patch("app.api.webhooks.rabbitmq_client.publish", new_callable=AsyncMock) as mock_pub:
+            res = self.client.post("/api/v1/webhooks/order", json=payload)
+
+        self.assertEqual(res.status_code, 202)
+        data = res.json()
+        self.assertTrue(data["success"])
+        self.assertEqual(data["order_id"], "ORD-API-001")
+        mock_pub.assert_awaited_once()
+
+    def test_legacy_order_webhook_maps_and_queues(self):
+        mock_channel = MagicMock()
+        mock_channel.is_closed = False
+
+        with patch("app.api.webhooks.saga_repository", self.test_repo), \
+             patch("app.api.webhooks.rabbitmq_client.channel", mock_channel), \
+             patch("app.api.webhooks.rabbitmq_client.publish", new_callable=AsyncMock):
+            res = self.client.post(
+                "/api/v1/webhooks/legacy-order",
+                json={"client_id": "CRM-42", "email": "crm@corp.com", "total": 150.0},
+            )
+
+        self.assertEqual(res.status_code, 202)
+        self.assertTrue(res.json()["success"])
+
+    def test_saga_query_endpoints(self):
+        order = OrderPayload(
+            order_id="ORD-QUERY-1",
+            customer_id="CUST-Q",
+            customer_email="q@corp.com",
+            total_amount=99.0,
+            items=[OrderItem(item_id="I-1", name="Item", quantity=1, unit_price=99.0)],
+        )
+        ctx = SagaContext(order=order, status=SagaStatus.COMPLETED, current_step="SAGA_COMPLETED")
+        self.test_repo._sync_save_saga(ctx)
+
+        with patch("app.api.sagas.saga_repository", self.test_repo):
+            list_res = self.client.get("/api/v1/sagas?status=COMPLETED")
+            self.assertEqual(list_res.status_code, 200)
+            self.assertEqual(len(list_res.json()), 1)
+
+            get_res = self.client.get(f"/api/v1/sagas/{ctx.saga_id}")
+            self.assertEqual(get_res.status_code, 200)
+            self.assertEqual(get_res.json()["saga_id"], ctx.saga_id)
+
+            not_found_res = self.client.get("/api/v1/sagas/SAGA-DOES-NOT-EXIST")
+            self.assertEqual(not_found_res.status_code, 404)
