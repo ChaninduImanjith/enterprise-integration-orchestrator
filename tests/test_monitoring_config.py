@@ -17,3 +17,4 @@ class TestMonitoringConfigs(unittest.TestCase):
         self.assertTrue(dash_path.exists())
         data = json.loads(dash_path.read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(data["panels"]), 4)
+

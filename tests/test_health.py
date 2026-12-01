@@ -40,3 +40,4 @@ class TestHealthAndErrorHandlers(unittest.TestCase):
         body = res.json()
         self.assertEqual(body["error"], "ValidationError")
         self.assertIn("correlation_id", body)
+

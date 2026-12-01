@@ -40,3 +40,4 @@ class TestCircuitBreaker(unittest.IsolatedAsyncioTestCase):
             order = await mapper.map_legacy_payload_to_order({"client_id": "C3", "email": "a@b.com", "total": 10.0})
             self.assertEqual(order.customer_id, "C3")
             self.assertEqual(mock_post.await_count, 2)
+

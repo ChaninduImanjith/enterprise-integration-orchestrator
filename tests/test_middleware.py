@@ -20,3 +20,4 @@ class TestCorrelationMiddleware(unittest.TestCase):
         res = self.client.get("/health", headers={"X-Correlation-ID": custom_id})
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.headers.get("X-Correlation-ID"), custom_id)
+

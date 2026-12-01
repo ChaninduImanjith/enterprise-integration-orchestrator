@@ -27,3 +27,4 @@ class TestRetryAsync(unittest.IsolatedAsyncioTestCase):
         with patch("app.core.retry.asyncio.sleep", new_callable=AsyncMock):
             with self.assertRaises(ValueError):
                 await retry_async(always_fails, step_name="test_step", max_retries=1, base_delay=0.01)
+

@@ -53,3 +53,4 @@ class TestWebhookIdempotency(unittest.TestCase):
         self.assertTrue(second_res.json()["deduplicated"])
         self.assertEqual(first_res.json()["saga_id"], second_res.json()["saga_id"])
         mock_pub.assert_awaited_once()
+

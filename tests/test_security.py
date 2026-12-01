@@ -50,3 +50,4 @@ class TestWebhookSecurity(unittest.TestCase):
                 headers={"Content-Type": "application/json", "X-Webhook-Signature": f"sha256={sig}"},
             )
         self.assertEqual(res.status_code, 202)
+

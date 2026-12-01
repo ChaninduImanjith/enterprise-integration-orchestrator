@@ -45,3 +45,4 @@ class TestOutboundNotifier(unittest.IsolatedAsyncioTestCase):
             sent = await notifier.notify_saga_terminal_state(ctx)
 
         self.assertFalse(sent)
+
